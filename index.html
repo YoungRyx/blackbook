@@ -274,15 +274,21 @@ function cardData(){
   if(scope==="month"){const k=`${month.getFullYear()}-${pad(month.getMonth()+1)}`;l=list.filter(t=>t.time.startsWith(k));title=MONTHS[month.getMonth()].toUpperCase();date=String(month.getFullYear());if(!l.length)return null}
   const s=summary(l);return{title,sub:`${s.n} TRADE${s.n===1?"":"S"}`,net:s.net,list:l,date,curve:s.curve,cells:[["WIN RATE",s.win+"%"],["TRADES",String(s.n)]]};
 }
+/* while recording, the text layer is drawn once and reused on every frame */
+let layer=null,frozen=null,recSize=1;
 function draw(){
-  const c=$("card"),[W,H]=$("shape").value.split("x").map(Number);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  const c=layer||$("card"),[W,H]=$("shape").value.split("x").map(n=>Math.round(n*recSize));if(c.width!==W||c.height!==H){c.width=W;c.height=H}
   const x=c.getContext("2d"),u=Math.min(W,H)/1080,P=72*u;
+  if(layer)x.clearRect(0,0,W,H);else{
   x.fillStyle="#000";x.fillRect(0,0,W,H);
   if(media){const mw=media.videoWidth||media.naturalWidth,mh=media.videoHeight||media.naturalHeight,k=Math.max(W/mw,H/mh)*$("zoom").value/100,w=mw*k,h=mh*k;
     off.x=Math.max(-(w-W)/2,Math.min((w-W)/2,off.x));off.y=Math.max(-(h-H)/2,Math.min((h-H)/2,off.y));
-    x.filter=$("mono").checked?"grayscale(1) contrast(1.1)":"none";x.drawImage(media,(W-w)/2+off.x,(H-h)/2+off.y,w,h);x.filter="none"}
+    x.drawImage(media,(W-w)/2+off.x,(H-h)/2+off.y,w,h);
+    if($("mono").checked){x.globalCompositeOperation="saturation";x.fillStyle="#000";x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over"}}
   else{x.strokeStyle="#242424";x.lineWidth=2*u;for(let i=-H;i<W;i+=28*u){x.beginPath();x.moveTo(i,H);x.lineTo(i+H,0);x.stroke()}}
   x.fillStyle=`rgba(0,0,0,${$("dark").value/100})`;x.fillRect(0,0,W,H);
+  if(frozen){x.drawImage(frozen,0,0);return}
+  }
   const d=cardData();x.textBaseline="alphabetic";
   const font=(wt,sz,fam="--disp",st="normal")=>{x.font=`${wt} ${sz}px ${fam==="--disp"?'Archivo, "Arial Narrow", Arial':'"IBM Plex Mono", monospace'}`;x.fontStretch=st};
   const text=(s,px,py,col="#fff",al="left",max)=>{x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py,max)};
@@ -349,18 +355,23 @@ $("vid").onclick=async()=>{
   if(!type)return say("This browser cannot record video. Try Chrome or Edge.");
   recording=true;$("vid").disabled=true;
   try{
-    v.loop=false;v.currentTime=0;await v.play();
+    v.loop=false;v.pause();
+    if(v.currentTime>0){const seeked=new Promise(r=>{v.onseeked=r;setTimeout(r,2000)});v.currentTime=0;await seeked;v.onseeked=null}
+    /* 720p records smoothly on phones */
+    recSize=2/3;off.x*=recSize;off.y*=recSize;
+    layer=document.createElement("canvas");draw();frozen=layer;layer=null;draw();
     const stream=cv.captureStream(30);
     const src=(v.captureStream||v.mozCaptureStream)?.call(v);src?.getAudioTracks().forEach(t=>stream.addTrack(t));
     const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),parts=[];
     rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-    const done=new Promise(r=>rec.onstop=r);rec.start(250);say("Recording. Keep this tab open.");
+    const done=new Promise(r=>rec.onstop=r);await v.play();rec.start();say("Recording. Keep this tab open.");
     const secs=Math.min(30,Number.isFinite(v.duration)?v.duration:30);
     await new Promise(r=>{const t=setTimeout(r,secs*1000);v.onended=()=>{clearTimeout(t);r()}});
     rec.stop();await done;
     await save("blackbook-card."+(type.includes("mp4")?"mp4":"webm"),new Blob(parts,{type:type.split(";")[0]}));
   }catch(err){say("Video recording failed. "+err.message)}
-  v.onended=null;v.loop=true;v.play().catch(()=>{});recording=false;$("vid").disabled=false;
+  if(recSize!==1){off.x/=recSize;off.y/=recSize}
+  recSize=1;frozen=null;layer=null;v.onended=null;v.loop=true;v.play().catch(()=>{});recording=false;$("vid").disabled=false;
 };
 
 render();
