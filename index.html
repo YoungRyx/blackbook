@@ -464,10 +464,8 @@ function paintText(c,W,H){
   const text=(s,px,py,col="#fff",al="left",max)=>{x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py,max)};
   const layout=$("layout").value;
   font(900,38*u,"--disp","expanded");x.shadowColor="rgba(0,0,0,.8)";x.shadowBlur=16*u;
-  /* logo mark beside the name */
-  const mk=.5*u;x.save();x.translate(P-20*mk,P+2*u-30*mk);x.scale(mk,mk);x.fillStyle=x.strokeStyle="#fff";x.lineWidth=9;x.fill(new Path2D("M94 30V170H20Z"));x.stroke(new Path2D("M108 50L168 165H108Z"));x.restore();
-  text("BLACKBOOK",P+96*u,P+30*u);
-  font(600,26*u,"--mono");text("blackbookdelta.space",P+96*u,P+70*u);
+  text("BLACKBOOK",P,P+30*u);
+  font(600,26*u,"--mono");text("blackbookdelta.space",P,P+70*u);
   if(!d){font(700,48*u);text("No trades for this card",W/2,H/2,"#fff","center");x.shadowBlur=0;return}
   font(500,28*u,"--mono");text(d.date,W-P,P+28*u,"#fff","right");
   const big=$("hide").checked?(d.net>0?"WIN":d.net<0?"LOSS":"FLAT"):fmt(d.net);
