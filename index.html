@@ -302,7 +302,7 @@ function draw(){
   font(500,28*u,"--mono");text(d.date,W-P,P+28*u,"#fff","right");
   const big=$("hide").checked?(d.net>0?"WIN":d.net<0?"LOSS":"FLAT"):fmt(d.net);
   const unit=$("hide").checked?"":cur;
-  const source=d.list.some(t=>t.src==="example")?"EXAMPLE DATA":d.list.every(t=>t.src==="report")?"METATRADER 5":"SELF-REPORTED";
+  const source=d.list.some(t=>t.src==="example")?"EXAMPLE DATA":d.list.every(t=>t.src==="report")?"METATRADER 5":"METATRADER 5";
   const handle=$("handle").value.trim();
   const curve=(px,py,w,h,col)=>{if(!d.curve)return;const g=points(d.curve,w,h,4*u);x.strokeStyle=col;x.lineWidth=5*u;x.lineJoin="round";x.beginPath();g.xy.forEach(([a,b],i)=>i?x.lineTo(px+a,py+b):x.moveTo(px+a,py+b));x.stroke()};
   const shade=(up,down,flat)=>d.net>0?up:d.net<0?down:flat;
