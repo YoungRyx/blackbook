@@ -27,6 +27,10 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .stats div{padding:12px 0}
 .stats b{display:block;font:700 24px/1.2 var(--disp);font-variant-numeric:tabular-nums}
 .stats span,.lab{color:var(--dim)}
+.net.win{display:flex;align-items:stretch;gap:.05em;width:max-content;max-width:100%;padding:.16em .1em;margin:12px 0 18px;line-height:1;
+background:radial-gradient(circle,#fff 35%,transparent 40%) top/18px 9px repeat-x,radial-gradient(circle,#fff 35%,transparent 40%) bottom/18px 9px repeat-x}
+.net.win b{display:block;background:linear-gradient(#fff 0 49.3%,#000 49.3% 50.7%,#d9d9d9 50.7%);color:#000;width:.56em;text-align:center;font-weight:900;padding:.04em 0}
+.net.win b.sep{background:none;color:#fff;width:.24em;align-self:flex-end}
 #curve{width:100%;height:220px;display:block;margin-top:14px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px;margin-top:40px}
 .two>*{min-width:0}
@@ -162,7 +166,7 @@ function render(){
   if(!sel||!trades.some(t=>t.id===sel))sel=list.at(-1)?.id||null;
   if(!month){const d=list.at(-1)?.time;month=d?new Date(+d.slice(0,4),+d.slice(5,7)-1,1):new Date()}
   $("netlab").textContent=(isEx()?"Example data. Import your report to replace it. ":"")+"Net result, "+cur;
-  $("net").textContent=fmt(s.net);
+  showNet(s.net);
   $("stats").replaceChildren(...[["Trades",s.n],["Win rate",s.win+"%"],["Profit factor",s.pf],["Best trade",fmt(s.best)],["Max drawdown",fmt(s.dd,false)]].map(([k,v])=>{
     const d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;d.append(a,b);return d}));
   const g=points(s.curve,1000,220,8),line=g.xy.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ");
@@ -171,9 +175,31 @@ function render(){
   $("rows").replaceChildren(...list.reverse().slice(0,500).map(t=>{
     const tr=document.createElement("tr");tr.tabIndex=0;if(t.id===sel)tr.className="sel";
     [t.symbol,t.side,t.lots,t.time.slice(5,10)+" "+t.time.slice(11,16),fmt(t.net)].forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(i===4&&t.net<0)td.className="loss"});
-    const pick=()=>{sel=t.id;setScope("trade");render()};tr.onclick=pick;tr.onkeydown=e=>{if(e.key==="Enter")pick()};return tr}));
+    const pick=()=>{sel=t.id;setScope("trade");render();rollCard()};tr.onclick=pick;tr.onkeydown=e=>{if(e.key==="Enter")pick()};return tr}));
   draw();
 }
+/* winning numbers: digits roll, then lock from left to right */
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches,ROLL=1200;
+const rolled=(ch,i,n,p)=>/\d/.test(ch)&&p<(i+1)/n?String(Math.floor(Math.random()*10)):ch;
+let netShown=null;
+function showNet(v){
+  const el=$("net"),str=fmt(v);
+  if(v<=0){netShown=null;el.className="net";el.style.fontSize="";el.setAttribute("aria-label",str);el.textContent=str;return}
+  if(netShown===str)return;netShown=str;
+  el.className="net win";el.setAttribute("aria-label",str);
+  const ch=[...str],tiles=ch.map(c=>{const b=document.createElement("b");if(c===","||c===".")b.className="sep";b.textContent=c;return b});
+  el.replaceChildren(...tiles);
+  const em=ch.reduce((a,c)=>a+(c===","||c==="."?.29:.61),.3);
+  el.style.fontSize=Math.min(150,el.parentNode.clientWidth/em)+"px";
+  if(still)return;
+  const t0=performance.now();
+  const step=now=>{if(netShown!==str)return;const p=Math.min(1,(now-t0)/ROLL);tiles.forEach((b,i)=>b.textContent=rolled(ch[i],i,ch.length,p));if(p<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+addEventListener("resize",()=>{netShown=null;showNet(summary(sorted()).net)});
+let rollAt=-1e9,rolling=false;
+function rollCard(){if(still)return draw();rollAt=performance.now();if(rolling)return;rolling=true;
+  const tick=()=>{draw();if(performance.now()-rollAt<ROLL)requestAnimationFrame(tick);else{rolling=false;draw()}};tick()}
 function calendar(){
   const y=month.getFullYear(),m=month.getMonth();$("month").textContent=MONTHS[m]+" "+y;
   const sums={};for(const t of trades)sums[dkey(t.time)]=(sums[dkey(t.time)]||0)+t.net;
@@ -182,7 +208,7 @@ function calendar(){
   for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
     const k=`${y}-${pad(m+1)}-${pad(d)}`,v=sums[k],b=document.createElement("button");b.className="day"+(v>0?" up":v<0?" down":"");
     const a=document.createElement("span");a.textContent=d;b.append(a);
-    if(v!==undefined){const c=document.createElement("span");c.textContent=(v>0?"+":v<0?"−":"")+Math.round(Math.abs(v));b.append(c);b.onclick=()=>{pickedDay=k;setScope("day");draw();$("card").scrollIntoView({behavior:"smooth",block:"center"})}}else b.disabled=true;
+    if(v!==undefined){const c=document.createElement("span");c.textContent=(v>0?"+":v<0?"−":"")+Math.round(Math.abs(v));b.append(c);b.onclick=()=>{pickedDay=k;setScope("day");rollCard();$("card").scrollIntoView({behavior:"smooth",block:"center"})}}else b.disabled=true;
     b.setAttribute("aria-label",k+(v!==undefined?" "+fmt(v):" no trades"));els.push(b)}
   $("cal").replaceChildren(...els);
 }
@@ -271,7 +297,7 @@ $("nobg").onclick=()=>{if(recording)return;setMedia(null);idb("readwrite",s=>s.d
 
 /* card */
 function setScope(v){scope=v;document.querySelectorAll("#scope button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v))}
-document.querySelectorAll("#scope button").forEach(b=>b.onclick=()=>{setScope(b.dataset.v);draw()});
+document.querySelectorAll("#scope button").forEach(b=>b.onclick=()=>{setScope(b.dataset.v);rollCard()});
 function cardData(){
   const list=sorted();if(!list.length)return null;
   if(scope==="trade"){const t=list.find(t=>t.id===sel)||list.at(-1);
@@ -306,12 +332,27 @@ function draw(){
   const curve=(px,py,w,h,col)=>{if(!d.curve)return;const g=points(d.curve,w,h,4*u);x.strokeStyle=col;x.lineWidth=5*u;x.lineJoin="round";x.beginPath();g.xy.forEach(([a,b],i)=>i?x.lineTo(px+a,py+b):x.moveTo(px+a,py+b));x.stroke()};
   const fit=(s,sz,max)=>{font(900,sz,"--disp","condensed");const w=x.measureText(s).width;if(w>max)font(900,sz*max/w,"--disp","condensed")};
   const cells=(px,py,gap,col,lab)=>d.cells.forEach(([k,v],i)=>{const cx=px+i*gap;font(400,22*u,"--mono");text(k,cx,py,lab);font(600,38*u,"--mono");text(v,cx,py+48*u,col,"left",gap-20*u)});
+  const won=d.net>0;
+  const board=(px,base,maxW,maxH,mid,ink,paper)=>{
+    const ch=[...big],p=Math.min(1,(performance.now()-rollAt)/ROLL);
+    const wid=ch.map(c=>c===","||c==="."?.24:.6),gap=.045;
+    const total=wid.reduce((a,b)=>a+b,0)+gap*(ch.length-1)+.36;
+    const sz=Math.min(maxH,maxW/total),left=mid?px-total*sz/2:px,top=base-sz*.94,h=sz*1.08;
+    let cx=left+.18*sz;
+    ch.forEach((c,i)=>{const w=wid[i]*sz,sep=c===","||c===".";
+      if(!sep){x.fillStyle=ink;x.fillRect(cx,top,w,h)}
+      font(900,sz*(sep?.8:.86),"--disp","condensed");text(rolled(c,i,ch.length,p),cx+w/2,sep?top+h-sz*.12:top+h/2+sz*.31,sep?ink:paper,"center",w*.9);
+      if(!sep){x.fillStyle=paper;x.fillRect(cx,top+h/2-1.5*u,w,3*u)}
+      cx+=w+gap*sz});
+    const n=Math.max(8,Math.round(total*sz/(34*u))),blink=Math.floor(performance.now()/160);
+    for(let i=0;i<=n;i++)[top-22*u,top+h+22*u].forEach((py,row)=>{x.fillStyle=ink;x.beginPath();x.arc(left+i*total*sz/n,py,(p<1&&(i+row+blink)%2)?4*u:8*u,0,7);x.fill()});
+  };
   if(layout==="slab"){
     x.shadowBlur=0;const h=Math.min(H*.5,500*u),top=H-h;
     x.fillStyle="#fff";x.fillRect(0,top,W,h);
     font(800,46*u,"--disp","expanded");text(d.title,P,top+78*u,"#000");const tw=x.measureText(d.title).width;
     font(500,26*u,"--mono");text(d.sub,P+tw+28*u,top+76*u,"#000");
-    fit(big,230*u,W-2*P);text(big,P,top+275*u,"#000");
+    if(won)board(P,top+265*u,W-2*P,150*u,false,"#000","#fff");else{fit(big,230*u,W-2*P);text(big,P,top+275*u,"#000")}
     font(500,26*u,"--mono");text(unit,W-P,top+78*u,"#000","right");
     cells(P,top+340*u,Math.min(290*u,(W-2*P)/2),"#000","#666");
     if(W>H)curve(W*.55,top+310*u,W*.45-P,90*u,"#000");
@@ -321,12 +362,14 @@ function draw(){
     const mid=layout==="centre",px=mid?W/2:P,al=mid?"center":"left",cy=H/2;
     font(800,60*u,"--disp","expanded");text(d.title,px,cy-190*u,"#fff",al,W-2*P);
     font(500,28*u,"--mono");text(d.sub+(unit?"  "+unit:""),px,cy-135*u,"#fff",al);
-    fit(big,290*u,W-2*P);text(big,px,cy+130*u,"#fff",al);
+    if(won){x.shadowBlur=0;const ox=mid?W/2:W*.3,oy=cy+40*u;x.fillStyle="rgba(255,255,255,.09)";
+      for(let i=0;i<24;i+=2){x.beginPath();x.moveTo(ox,oy);x.arc(ox,oy,W+H,i*Math.PI/12,(i+1)*Math.PI/12);x.fill()}
+      board(px,cy+105*u,W-2*P,215*u,mid,"#fff","#000")}else{fit(big,290*u,W-2*P);text(big,px,cy+130*u,"#fff",al)}
     const gap=Math.min(320*u,(W-2*P)/2),sx=mid?W/2-gap+40*u:P;
-    cells(sx,cy+210*u,gap,"#fff","#bbb");
+    cells(sx,cy+200*u,gap,"#fff","#bbb");
     curve(P,H-P-190*u,W-2*P,100*u,"#fff");
     font(600,26*u,"--mono");text(handle,P,H-P,"#fff");text(source,W-P,H-P,"#fff","right");
-    x.shadowBlur=0;if(!mid){x.fillStyle="#fff";x.fillRect(P,cy+165*u,120*u,8*u)}
+    x.shadowBlur=0;if(!mid){x.fillStyle="#fff";if(!won)x.fillRect(P,cy+165*u,120*u,8*u)}
   }
   x.shadowBlur=0;
 }
@@ -347,7 +390,7 @@ async function save(filename,blob){
   }catch(err){say(err.code==="declined"?"Save cancelled.":"Could not save. "+(err.message||""))}
 }
 $("backup").onclick=()=>{const t=trades.filter(t=>t.src!=="example");if(!t.length)return say("Nothing to back up yet. Example trades are not included.");save("blackbook-backup.json",new Blob([JSON.stringify({cur,trades:t})],{type:"application/json"}))};
-$("png").onclick=()=>{draw();cv.toBlob(b=>b?save("blackbook-card.png",b):say("Could not make the image."),"image/png")};
+$("png").onclick=()=>{rollAt=-1e9;draw();cv.toBlob(b=>b?save("blackbook-card.png",b):say("Could not make the image."),"image/png")};
 $("vid").onclick=async()=>{
   const v=media;if(recording||!v||v.tagName!=="VIDEO")return;
   const type=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
@@ -359,7 +402,7 @@ $("vid").onclick=async()=>{
     const src=(v.captureStream||v.mozCaptureStream)?.call(v);src?.getAudioTracks().forEach(t=>stream.addTrack(t));
     const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),parts=[];
     rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-    const done=new Promise(r=>rec.onstop=r);rec.start(250);say("Recording. Keep this tab open.");
+    const done=new Promise(r=>rec.onstop=r);rec.start(250);rollAt=performance.now();say("Recording. Keep this tab open.");
     const secs=Math.min(30,Number.isFinite(v.duration)?v.duration:30);
     await new Promise(r=>{const t=setTimeout(r,secs*1000);v.onended=()=>{clearTimeout(t);r()}});
     rec.stop();await done;
@@ -368,7 +411,7 @@ $("vid").onclick=async()=>{
   v.onended=null;v.loop=true;v.play().catch(()=>{});recording=false;$("vid").disabled=false;
 };
 
-render();
+render();rollCard();
 document.fonts?.load('900 100px Archivo').then(draw,()=>{});document.fonts?.ready.then(draw);
 idb("readonly",s=>s.get("bg")).then(b=>b&&setMedia(b)).catch(()=>{});
 </script>
