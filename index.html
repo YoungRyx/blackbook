@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* layout: masthead, huge net figure + equity line, calendar beside trade tape, card studio */
-:root{--ink:#000;--panel:#0d0d0d;--line:#2a2a2a;--dim:#8c8c8c;--paper:#fff;color-scheme:dark;
+:root{--ink:#000;--panel:#0d0d0d;--line:#2a2a2a;--dim:#8c8c8c;--paper:#fff;--up:#4dffaa;--down:#ff4d5e;color-scheme:dark;
 --disp:Archivo,"Arial Narrow",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
 body{background:var(--ink);color:var(--paper);font:13px/1.55 var(--mono)}
@@ -33,16 +33,16 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:12px}
 .cal i{font-style:normal;color:var(--dim);font-size:11px}
 .day{aspect-ratio:1;border:1px solid var(--line);padding:3px 4px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;overflow:hidden;min-width:0}
-.day.up{background:var(--paper);color:var(--ink);border-color:var(--paper)}
-.day.down{background:repeating-linear-gradient(135deg,#000 0 4px,#555 4px 6px);border-color:var(--paper)}
-.day.down span{background:#000;align-self:flex-start;padding:0 2px}
+.day.gain{border-color:var(--up);font-weight:600}
+.day.loss{border-color:var(--down);font-weight:600}
 .scroll{max-height:420px;overflow:auto;margin-top:12px;border-top:1px solid var(--paper)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
 td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
 td:first-child,th:first-child{text-align:left}
 th{color:var(--dim);font-weight:400;position:sticky;top:0;background:var(--ink)}
 tbody tr{cursor:pointer}tbody tr:hover,tr.sel{background:#222}
-.loss{color:var(--dim)}
+.gain,.net.gain,.stats b.gain,.day.gain{color:var(--up)}
+.loss,.net.loss,.stats b.loss,.day.loss{color:var(--down)}
 details{margin-top:12px;border:1px solid var(--line);padding:10px 12px}
 summary{cursor:pointer}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}
@@ -80,7 +80,7 @@ form input,form select{width:100%;min-width:0}
   <section>
     <div class="bar" style="justify-content:space-between"><h2 id="month"></h2><div class="row"><button id="prev" aria-label="Previous month">←</button><button id="next" aria-label="Next month">→</button></div></div>
     <div class="cal" id="cal"></div>
-    <p class="lab">White is a winning day, stripes are a losing day. Tap a day to put it on a card.</p>
+    <p class="lab">Green is a winning day, red is a losing day. Tap a day to put it on a card.</p>
   </section>
   <section>
     <h2>Trades</h2>
@@ -146,6 +146,7 @@ let trades=Array.isArray(saved)?saved:examples();
 const isEx=()=>trades.some(t=>t.src==="example");
 let sel=null,month=null,scope="trade",pickedDay=null;
 
+const tone=n=>n>0?"gain":n<0?"loss":"";
 const fmt=(n,sign=true)=>(sign?(n>0?"+":n<0?"−":""):n<0?"−":"")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const sorted=()=>[...trades].sort((a,b)=>a.time.localeCompare(b.time));
 function summary(list){
@@ -162,15 +163,15 @@ function render(){
   if(!sel||!trades.some(t=>t.id===sel))sel=list.at(-1)?.id||null;
   if(!month){const d=list.at(-1)?.time;month=d?new Date(+d.slice(0,4),+d.slice(5,7)-1,1):new Date()}
   $("netlab").textContent=(isEx()?"Example data. Import your report to replace it. ":"")+"Net result, "+cur;
-  $("net").textContent=fmt(s.net);
+  $("net").textContent=fmt(s.net);$("net").className="net "+tone(s.net);
   $("stats").replaceChildren(...[["Trades",s.n],["Win rate",s.win+"%"],["Profit factor",s.pf],["Best trade",fmt(s.best)],["Max drawdown",fmt(s.dd,false)]].map(([k,v])=>{
-    const d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;d.append(a,b);return d}));
+    const d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;if(k==="Best trade")b.className=tone(s.best);d.append(a,b);return d}));
   const g=points(s.curve,1000,220,8),line=g.xy.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ");
   $("curve").innerHTML=`<polygon points="0,${g.zero} ${line} 1000,${g.zero}" fill="#fff" fill-opacity=".12"/><line x1="0" x2="1000" y1="${g.zero}" y2="${g.zero}" stroke="#555" stroke-dasharray="4 6" vector-effect="non-scaling-stroke"/><polyline points="${line}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   calendar();
   $("rows").replaceChildren(...list.reverse().slice(0,500).map(t=>{
     const tr=document.createElement("tr");tr.tabIndex=0;if(t.id===sel)tr.className="sel";
-    [t.symbol,t.side,t.lots,t.time.slice(5,10)+" "+t.time.slice(11,16),fmt(t.net)].forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(i===4&&t.net<0)td.className="loss"});
+    [t.symbol,t.side,t.lots,t.time.slice(5,10)+" "+t.time.slice(11,16),fmt(t.net)].forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(i===4)td.className=tone(t.net)});
     const pick=()=>{sel=t.id;setScope("trade");render()};tr.onclick=pick;tr.onkeydown=e=>{if(e.key==="Enter")pick()};return tr}));
   draw();
 }
@@ -180,7 +181,7 @@ function calendar(){
   const els=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>{const i=document.createElement("i");i.textContent=d;return i});
   for(let i=0;i<(new Date(y,m,1).getDay()+6)%7;i++)els.push(document.createElement("span"));
   for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
-    const k=`${y}-${pad(m+1)}-${pad(d)}`,v=sums[k],b=document.createElement("button");b.className="day"+(v>0?" up":v<0?" down":"");
+    const k=`${y}-${pad(m+1)}-${pad(d)}`,v=sums[k],b=document.createElement("button");b.className="day"+(v>0?" gain":v<0?" loss":"");
     const a=document.createElement("span");a.textContent=d;b.append(a);
     if(v!==undefined){const c=document.createElement("span");c.textContent=(v>0?"+":v<0?"−":"")+Math.round(Math.abs(v));b.append(c);b.onclick=()=>{pickedDay=k;setScope("day");draw();$("card").scrollIntoView({behavior:"smooth",block:"center"})}}else b.disabled=true;
     b.setAttribute("aria-label",k+(v!==undefined?" "+fmt(v):" no trades"));els.push(b)}
@@ -304,6 +305,7 @@ function draw(){
   const source=d.list.some(t=>t.src==="example")?"EXAMPLE DATA":d.list.every(t=>t.src==="report")?"FROM MT5 REPORT":"SELF-REPORTED";
   const handle=$("handle").value.trim();
   const curve=(px,py,w,h,col)=>{if(!d.curve)return;const g=points(d.curve,w,h,4*u);x.strokeStyle=col;x.lineWidth=5*u;x.lineJoin="round";x.beginPath();g.xy.forEach(([a,b],i)=>i?x.lineTo(px+a,py+b):x.moveTo(px+a,py+b));x.stroke()};
+  const shade=(up,down,flat)=>d.net>0?up:d.net<0?down:flat;
   const fit=(s,sz,max)=>{font(900,sz,"--disp","condensed");const w=x.measureText(s).width;if(w>max)font(900,sz*max/w,"--disp","condensed")};
   const cells=(px,py,gap,col,lab)=>d.cells.forEach(([k,v],i)=>{const cx=px+i*gap;font(400,22*u,"--mono");text(k,cx,py,lab);font(600,38*u,"--mono");text(v,cx,py+48*u,col,"left",gap-20*u)});
   if(layout==="slab"){
@@ -311,7 +313,7 @@ function draw(){
     x.fillStyle="#fff";x.fillRect(0,top,W,h);
     font(800,46*u,"--disp","expanded");text(d.title,P,top+78*u,"#000");const tw=x.measureText(d.title).width;
     font(500,26*u,"--mono");text(d.sub,P+tw+28*u,top+76*u,"#000");
-    fit(big,230*u,W-2*P);text(big,P,top+275*u,"#000");
+    fit(big,230*u,W-2*P);text(big,P,top+275*u,shade("#008a4b","#d01f33","#000"));
     font(500,26*u,"--mono");text(unit,W-P,top+78*u,"#000","right");
     cells(P,top+340*u,Math.min(290*u,(W-2*P)/2),"#000","#666");
     if(W>H)curve(W*.55,top+310*u,W*.45-P,90*u,"#000");
@@ -321,7 +323,7 @@ function draw(){
     const mid=layout==="centre",px=mid?W/2:P,al=mid?"center":"left",cy=H/2;
     font(800,60*u,"--disp","expanded");text(d.title,px,cy-190*u,"#fff",al,W-2*P);
     font(500,28*u,"--mono");text(d.sub+(unit?"  "+unit:""),px,cy-135*u,"#fff",al);
-    fit(big,290*u,W-2*P);text(big,px,cy+130*u,"#fff",al);
+    fit(big,290*u,W-2*P);text(big,px,cy+130*u,shade("#4dffaa","#ff4d5e","#fff"),al);
     const gap=Math.min(320*u,(W-2*P)/2),sx=mid?W/2-gap+40*u:P;
     cells(sx,cy+210*u,gap,"#fff","#bbb");
     curve(P,H-P-190*u,W-2*P,100*u,"#fff");
