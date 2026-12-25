@@ -1,4 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><title>Blackbook trade journal</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' fill='%23000'/%3E%3Cpath fill='%23fff' d='M94 30V170H20Z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='9' d='M108 50L168 165H108Z'/%3E%3C/svg%3E">
 <meta name="claude:search" content="Black and white MT5 trading journal and PnL card maker. Import a MetaTrader 5 history report, see an equity curve and profit calendar, and put trades on your own photo or video.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Grotesk:wght@700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -12,6 +13,8 @@ body{background:var(--ink);color:var(--paper);font:13px/1.55 var(--mono)}
 header,.row,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header{justify-content:space-between;border-bottom:2px solid var(--paper);padding-bottom:12px}
 .logo{font:900 26px/1 var(--disp);font-stretch:125%;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:14px}
+.mark{width:50px;height:45px;flex:none}
 .domain{margin-top:6px;font-weight:600;letter-spacing:.08em}
 h2{font:800 22px/1.1 var(--disp);font-stretch:118%;margin:0}
 button,.btn,select,input{font:500 12px var(--mono);color:var(--paper);background:var(--ink);border:1px solid var(--line);border-radius:0;padding:9px 12px}
@@ -85,7 +88,7 @@ tbody td:last-child{font-weight:600;font-size:14px}
 </style>
 <div class="wrap">
 <header>
-  <div><div class="logo">BLACKBOOK</div><div class="domain">blackbookdelta.space</div></div>
+  <div class="brand"><svg class="mark" viewBox="14 24 168 152" aria-hidden="true"><path fill="#fff" d="M94 30V170H20Z"/><path fill="none" stroke="#fff" stroke-width="9" d="M108 50L168 165H108Z"/></svg><div><div class="logo">BLACKBOOK</div><div class="domain">blackbookdelta.space</div></div></div>
   <div class="row">
     <label class="btn solid">Import MT5 report<input type="file" id="imp" accept=".htm,.html,.xlsx,.pdf,.csv,.json"></label>
     <label class="btn solid">Import screenshots<input type="file" id="shots" accept="image/*" multiple></label>
@@ -461,8 +464,10 @@ function paintText(c,W,H){
   const text=(s,px,py,col="#fff",al="left",max)=>{x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py,max)};
   const layout=$("layout").value;
   font(900,38*u,"--disp","expanded");x.shadowColor="rgba(0,0,0,.8)";x.shadowBlur=16*u;
-  text("BLACKBOOK",P,P+30*u);
-  font(600,26*u,"--mono");text("blackbookdelta.space",P,P+70*u);
+  /* logo mark beside the name */
+  const mk=.5*u;x.save();x.translate(P-20*mk,P+2*u-30*mk);x.scale(mk,mk);x.fillStyle=x.strokeStyle="#fff";x.lineWidth=9;x.fill(new Path2D("M94 30V170H20Z"));x.stroke(new Path2D("M108 50L168 165H108Z"));x.restore();
+  text("BLACKBOOK",P+96*u,P+30*u);
+  font(600,26*u,"--mono");text("blackbookdelta.space",P+96*u,P+70*u);
   if(!d){font(700,48*u);text("No trades for this card",W/2,H/2,"#fff","center");x.shadowBlur=0;return}
   font(500,28*u,"--mono");text(d.date,W-P,P+28*u,"#fff","right");
   const big=$("hide").checked?(d.net>0?"WIN":d.net<0?"LOSS":"FLAT"):fmt(d.net);
