@@ -68,6 +68,23 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
   .ctl>.btn,.ctl>button{text-align:center}
   td,th{padding:8px 3px;font-size:12px}
 }
+#review{margin:16px 0;border:1px solid var(--paper);padding:12px}
+.revlist{display:grid;gap:8px;margin:10px 0}
+.rev{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.rev input,.rev select{width:100%;min-width:0;padding-inline:6px}
+.rev label{display:grid;gap:2px;color:var(--dim)}
+.tag{display:inline-block;padding:1px 7px;font-weight:600;color:#000}
+.tag.buy{background:#4d9fff}
+.tag.sell{background:#ff9f2e}
+tbody td:first-child{border-left:4px solid var(--line)}
+tbody tr.won td:first-child{border-left-color:var(--up)}
+tbody tr.lost td:first-child{border-left-color:var(--down)}
+tbody td:last-child{font-weight:600;font-size:14px}
+.rev{border-left:5px solid var(--line);padding-left:8px}
+.rev.won{border-left-color:var(--up)}
+.rev.lost{border-left-color:var(--down)}
+.revhead{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px}
+.revhead b{font-size:17px}
 .studiohead{margin-top:48px;border-top:2px solid var(--paper);padding-top:16px}
 </style>
 <div class="wrap">
@@ -75,13 +92,21 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
   <div><div class="logo">BLACKBOOK</div><div class="domain">blackbookdelta.space</div></div>
   <div class="row">
     <label class="btn solid">Import MT5 report<input type="file" id="imp" accept=".htm,.html,.xlsx,.pdf,.csv,.json"></label>
+    <label class="btn solid">Import screenshots<input type="file" id="shots" accept="image/*" multiple></label>
     <button id="backup">Back up</button>
     <button id="wipe">Clear journal</button>
   </div>
 </header>
 <p id="msg" role="status"></p>
 <details><summary>How to get your report from MT5</summary>
-<p>In MT5 desktop (set to English), open the Toolbox, then the History tab. Right-click, choose the period, then Report, then HTML or Open XML. Import that file here. A PDF of the report works too. Importing again only adds new trades.</p></details>
+<p>In MT5 desktop (set to English), open the Toolbox, then the History tab. Right-click, choose the period, then Report, then HTML or Open XML. Import that file here. A PDF of the report works too. Importing again only adds new trades.</p>
+<p><b>On a phone:</b> in the MT5 app, open History, choose Positions, and take screenshots of your trades. Tap Import screenshots and pick them all. Check the trades, then save. To include commission, get the totals at the bottom of the list in one screenshot.</p></details>
+<section id="review" hidden>
+  <h2>Check your trades</h2>
+  <p class="lab" id="revnote"></p>
+  <div class="revlist" id="revlist"></div>
+  <div class="row"><button class="solid" id="revsave">Save trades</button><button id="revcancel">Cancel</button></div>
+</section>
 
 <section style="margin-top:24px">
   <div class="lab" id="netlab">Net result</div>
@@ -154,6 +179,7 @@ let sel=null,month=null,scope="trade",pickedDay=null;
 
 const tone=n=>n>0?"gain":n<0?"loss":"";
 const fmt=(n,sign=true)=>(sign?(n>0?"+":n<0?"−":""):n<0?"−":"")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const tag=side=>{const e=document.createElement("span");e.className="tag "+side.toLowerCase();e.textContent=side;return e};
 const sorted=()=>[...trades].sort((a,b)=>a.time.localeCompare(b.time));
 function summary(list){
   const net=list.reduce((a,t)=>a+t.net,0),w=list.filter(t=>t.net>0),l=list.filter(t=>t.net<0);
@@ -178,7 +204,8 @@ function render(){
   calendar();
   $("rows").replaceChildren(...list.reverse().slice(0,500).map(t=>{
     const tr=document.createElement("tr");tr.tabIndex=0;if(t.id===sel)tr.className="sel";
-    [t.symbol,t.side,t.lots,t.time.slice(5,10)+" "+t.time.slice(11,16),fmt(t.net)].forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(i===4)td.className=tone(t.net)});
+    [t.symbol,t.side,t.lots,t.time.slice(5,10)+" "+t.time.slice(11,16),fmt(t.net)].forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(i===4)td.className=tone(t.net);if(i===1){td.textContent="";td.append(tag(t.side))}});
+    if(t.net)tr.classList.add(t.net>0?"won":"lost");
     const pick=()=>{sel=t.id;setScope("trade");render()};tr.onclick=pick;tr.onkeydown=e=>{if(e.key==="Enter")pick()};return tr}));
   draw();
 }
@@ -268,12 +295,15 @@ async function readReport(file){
   const doc=new DOMParser().parseFromString(text,"text/html");
   return[...doc.querySelectorAll("tr")].map(tr=>[...tr.children].filter(c=>!c.classList.contains("hidden")).map(c=>c.textContent.trim()));
 }
+/* the same trade from a screenshot and from a report has different ids, so also compare what it shows */
+const same=t=>[t.symbol,t.side,t.lots,t.time,t.entry,t.exit].join("|");
 function merge(list){
-  const base=trades,ids=new Set(base.map(t=>t.id)),fresh=list.filter(t=>!ids.has(t.id));
+  const base=trades,ids=new Set(base.map(t=>t.id)),seen=new Set(base.map(same)),shot=new Set(base.filter(t=>t.src==="shot").map(same));
+  const fresh=list.filter(t=>!ids.has(t.id)&&!(t.src==="shot"?seen:shot).has(same(t)));
   trades=base.concat(fresh);return fresh.length;
 }
 const persist=()=>{store.set("bb.cur",cur);return store.set("bb.trades",trades)};
-const valid=t=>t&&typeof t.id==="string"&&typeof t.symbol==="string"&&typeof t.time==="string"&&iso(t.time)&&Number.isFinite(t.net)&&["BUY","SELL"].includes(t.side)&&["report","manual"].includes(t.src);
+const valid=t=>t&&typeof t.id==="string"&&typeof t.symbol==="string"&&typeof t.time==="string"&&iso(t.time)&&Number.isFinite(t.net)&&["BUY","SELL"].includes(t.side)&&["report","manual","shot"].includes(t.src);
 $("imp").onchange=async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
   try{
@@ -294,6 +324,90 @@ $("f-time").closest("details").addEventListener("toggle",e=>{if(e.target.open)st
 let armed=0;
 $("wipe").onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();$("wipe").textContent="Tap again to clear";setTimeout(()=>$("wipe").textContent="Clear journal",4000);return}
   armed=0;trades=[];sel=null;month=null;pickedDay=null;persist();$("wipe").textContent="Clear journal";render();say("Journal cleared.")};
+
+/* screenshots of the phone app: History, Positions. The text is read on this device, nothing is uploaded */
+const OCR="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+/* the app is light text on black; the reader does better with dark text on white */
+async function cleanShot(file){
+  const bmp=await createImageBitmap(file),c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;
+  const x=c.getContext("2d");x.drawImage(bmp,0,0);
+  const img=x.getImageData(0,0,c.width,c.height),d=img.data;
+  let sum=0;for(let i=0;i<d.length;i+=4)sum+=Math.max(d[i],d[i+1],d[i+2]);
+  const dark=sum/(d.length/4)<128;
+  for(let i=0;i<d.length;i+=4){const v=dark?255-Math.max(d[i],d[i+1],d[i+2]):Math.min(d[i],d[i+1],d[i+2]);d[i]=d[i+1]=d[i+2]=v}
+  x.putImageData(img,0,0);return c;
+}
+function parseShot(text){
+  const lines=text.split("\n").map(l=>l.replace(/[\u2212\u2013\u2014]/g,"-").trim()).filter(Boolean);
+  const head=/([A-Za-z0-9._#+]{3,})\s+(buy|sell)\s+(\d+(?:[.,]\d+)?)\s+(-?\s?\d[\d ]*[.,]\d\d)$/i;
+  const tail=/^(\d[\d.]*)\D+?(\d[\d.]*)\s+(\d{4})[.\-](\d\d)[.\-](\d\d)\s+(\d\d:\d\d(?::\d\d)?)/;
+  const out=[],total={};let missed=0;
+  lines.forEach((l,i)=>{
+    const t=l.match(/^(Profit|Swap|Commission)\s+(-?\s?\d[\d ]*\.\d\d)$/i);if(t){total[t[1].toLowerCase()]=num(t[2]);return}
+    if(!/\b(buy|sell)\b/i.test(l))return;
+    const h=l.match(head),m=(lines[i+1]||"").match(tail);if(!h||!m){missed++;return}
+    const[,symbol,side,lots,net]=h,[,entry,exit,y,mo,d,clock]=m;
+    out.push({symbol:symbol.toUpperCase(),side:side.toUpperCase(),lots:num(lots.replace(",",".")),entry:+entry,exit:+exit,net:num(net),time:`${y}-${mo}-${d}T${clock}`});
+  });
+  return{out,total,missed};
+}
+let found=[];
+function review(total,missed){
+  const gross=found.reduce((a,t)=>a+t.net,0),complete=total.profit!==undefined&&Math.abs(gross-total.profit)<0.005;
+  const notes=[`Found ${found.length} trades.`];
+  if(missed)notes.push(`${missed} line(s) could not be read, often a trade cut off at the edge of the screen.`);
+  if(complete){
+    notes.push("Their profit matches the total in your screenshot.");
+    /* the list shows commission only as a total, so share it out by lot size */
+    const cost=(total.commission||0)+(total.swap||0),lots=found.reduce((a,t)=>a+t.lots,0);
+    if(cost&&lots){let left=cost;found.forEach((t,i)=>{const part=i===found.length-1?left:cost*t.lots/lots;left-=+part.toFixed(2);t.net=+(t.net+ +part.toFixed(2)).toFixed(2)});
+      notes.push(`Commission and swap (${fmt(cost)}) are shared across the trades by lot size.`)}
+  }else notes.push(total.profit===undefined?"Commission is not included, because the totals are not in these screenshots.":`Their profit adds up to ${fmt(gross)} but your screenshot says ${fmt(total.profit)}. A trade may be missing or misread. Commission is not included.`);
+  notes.push("Check the numbers before saving.");
+  $("revnote").textContent=notes.join(" ");
+  $("revlist").replaceChildren(...found.map(t=>{
+    const row=document.createElement("div"),head=document.createElement("div");head.className="revhead";row.append(head);
+    const mark=()=>{const name=document.createElement("span"),res=document.createElement("b");
+      name.append(t.symbol+" ",tag(t.side)," "+(Number.isFinite(t.lots)?t.lots:""));
+      res.className=tone(t.net);res.textContent=Number.isFinite(t.net)?(t.net>0?"PROFIT ":t.net<0?"LOSS ":"FLAT ")+fmt(t.net):"";
+      head.replaceChildren(name,res);row.className="rev"+(t.net>0?" won":t.net<0?" lost":"")};
+    mark();
+    [["Symbol","symbol","text"],["Side","side"],["Lots","lots","number"],["Entry","entry","number"],["Exit","exit","number"],["Net","net","number"],["Closed","time","datetime-local"]].forEach(([name,key,type])=>{
+      const l=document.createElement("label"),f=document.createElement(type?"input":"select");l.textContent=name;
+      if(type){f.type=type;if(type!=="text")f.step=type==="number"?"any":"1"}else f.append(new Option("BUY"),new Option("SELL"));
+      f.value=t[key];f.onchange=()=>{t[key]=type==="number"?(f.value===""?NaN:+f.value):f.value.trim().toUpperCase();mark()};
+      if(key==="time")l.style.gridColumn="span 2";l.append(f);row.append(l)});
+    const del=document.createElement("button");del.textContent="Remove";del.onclick=()=>{found=found.filter(o=>o!==t);row.remove()};row.append(del);return row}));
+  $("review").hidden=false;$("review").scrollIntoView({behavior:"smooth"});
+}
+$("shots").onchange=async e=>{
+  const files=[...e.target.files];e.target.value="";if(!files.length)return;
+  let worker;$("shots").disabled=true;
+  try{
+    say("Getting the screenshot reader…");
+    if(!window.Tesseract)await script(OCR).catch(()=>{throw new Error("The screenshot reader did not load. Check your connection and try again.")});
+    worker=await Tesseract.createWorker("eng");
+    await worker.setParameters({tessedit_pageseg_mode:"6"});
+    const all=new Map(),total={};let missed=0;
+    for(const[i,file]of files.entries()){
+      say(`Reading screenshot ${i+1} of ${files.length}…`);
+      const r=parseShot((await worker.recognize(await cleanShot(file))).data.text);
+      Object.assign(total,r.total);missed+=r.missed;
+      /* screenshots overlap when scrolling: keep each trade once, but keep true twins from one picture */
+      const count={};for(const t of r.out){const k=same(t),n=count[k]=(count[k]||0)+1;all.set(k+"#"+n,{...t,id:"s"+k+"#"+n,src:"shot"})}
+    }
+    found=[...all.values()].sort((a,b)=>a.time.localeCompare(b.time));
+    if(!found.length)return say("No trades found. In the MT5 app open History, choose Positions, and take the screenshot with the app in English.");
+    say("");review(total,missed);
+  }catch(err){say("Could not read the screenshots. "+err.message)}
+  finally{await worker?.terminate();$("shots").disabled=false}
+};
+$("revcancel").onclick=()=>{found=[];$("review").hidden=true;say("Nothing was saved.")};
+$("revsave").onclick=()=>{
+  if(found.some(t=>!t.symbol||!iso(t.time)||!Number.isFinite(t.net)||!Number.isFinite(t.lots)))return say("Fill in every box before saving.");
+  const n=merge(found),skipped=found.length-n;found=[];$("review").hidden=true;sel=null;month=null;const ok=persist();render();
+  say(`Added ${n} trades, skipped ${skipped} already here.`+(ok?"":" This browser would not save them, so use Back up."));
+};
 
 /* background */
 let media=null,mediaURL=null,videoBlob=null,off={x:0,y:0},recording=false;
@@ -357,7 +471,7 @@ function paintText(c,W,H){
   font(500,28*u,"--mono");text(d.date,W-P,P+28*u,"#fff","right");
   const big=$("hide").checked?(d.net>0?"WIN":d.net<0?"LOSS":"FLAT"):fmt(d.net);
   const unit=$("hide").checked?"":cur;
-  const source=d.list.some(t=>t.src==="example")?"EXAMPLE DATA":d.list.every(t=>t.src==="report")?"METATRADER 5":"METATRADER 5";
+  const source=d.list.some(t=>t.src==="example")?"EXAMPLE DATA":"METATRADER 5";
   const handle=$("handle").value.trim();
   const curve=(px,py,w,h,col)=>{if(!d.curve)return;const g=points(d.curve,w,h,4*u);x.strokeStyle=col;x.lineWidth=5*u;x.lineJoin="round";x.beginPath();g.xy.forEach(([a,b],i)=>i?x.lineTo(px+a,py+b):x.moveTo(px+a,py+b));x.stroke()};
   const shade=(up,down,flat)=>d.net>0?up:d.net<0?down:flat;
