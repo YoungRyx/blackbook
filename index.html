@@ -54,6 +54,19 @@ form input,form select{width:100%;min-width:0}
 .ctl{display:flex;flex-direction:column;gap:14px;min-width:0}
 .ctl label.f{display:grid;gap:4px;color:var(--dim)}
 .ctl input[type=range]{padding:0;border:0;accent-color:#fff;width:100%}
+.wide{grid-column:1/-1}
+.wide span{display:block;color:var(--dim);margin-bottom:4px}
+input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:42px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
+@media(max-width:800px){
+  button,.btn,select,input:not([type=range]):not([type=checkbox]):not([type=file]){font-size:16px;min-height:44px}
+  header .row{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  header .row .btn{grid-column:1/-1;text-align:center}
+  .stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;padding:6px;background:var(--ink)}
+  #card{max-height:40vh}
+  .ctl>.btn,.ctl>button{text-align:center}
+  td,th{padding:8px 3px;font-size:12px}
+}
 .studiohead{margin-top:48px;border-top:2px solid var(--paper);padding-top:16px}
 </style>
 <div class="wrap">
@@ -93,8 +106,8 @@ form input,form select{width:100%;min-width:0}
         <input name="entry" id="f-entry" type="number" step="any" placeholder="Entry price" required aria-label="Entry price">
         <input name="exit" id="f-exit" type="number" step="any" placeholder="Exit price" required aria-label="Exit price">
         <input name="net" id="f-net" type="number" step="0.01" placeholder="Net profit" required aria-label="Net profit">
-        <input name="time" id="f-time" type="datetime-local" required aria-label="Close time">
-        <button class="solid">Save trade</button>
+        <label class="wide"><span>Close date and time</span><input name="time" id="f-time" type="datetime-local" required></label>
+        <button class="solid wide">Save trade</button>
       </form>
     </details>
   </section>
@@ -115,7 +128,9 @@ form input,form select{width:100%;min-width:0}
     <label class="row"><input type="checkbox" id="mono" checked> Black and white background</label>
     <label class="row"><input type="checkbox" id="hide"> Hide money amount</label>
     <button class="solid" id="png">Save image</button>
-    <button id="vid" hidden>Save video (up to 30 s)</button>
+    <button id="vid" hidden>Make video (up to 30 s)</button>
+    <button class="solid" id="share" hidden>Save to phone or share</button>
+    <span id="state" class="lab" role="status"></span>
     <span class="lab">Drag the card to move the background.</span>
   </div>
 </div>
@@ -125,7 +140,7 @@ form input,form select{width:100%;min-width:0}
 "use strict";
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
-const say=t=>$("msg").textContent=t;
+const say=t=>{$("msg").textContent=t;const s=$("state");if(s)s.textContent=t};
 const pad=n=>String(n).padStart(2,"0");
 const dkey=t=>t.slice(0,10);
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -271,25 +286,28 @@ $("imp").onchange=async e=>{
 };
 $("add").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
   const t={id:"m"+Date.now(),symbol:d.symbol.trim().toUpperCase(),side:d.side,lots:+d.lots,entry:+d.entry,exit:+d.exit,net:+d.net,time:d.time,src:"manual"};
-  merge([t]);sel=t.id;month=null;persist();setScope("trade");e.target.reset();render();say("Trade saved.")};
+  merge([t]);sel=t.id;month=null;persist();setScope("trade");e.target.reset();stamp();render();say("Trade saved.")};
+/* an empty date box is blank on iPhone, so start it at the current time */
+function stamp(){const n=new Date();$("f-time").value=`${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}T${pad(n.getHours())}:${pad(n.getMinutes())}`}
+$("f-time").closest("details").addEventListener("toggle",e=>{if(e.target.open)stamp()});
 let armed=0;
 $("wipe").onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();$("wipe").textContent="Tap again to clear";setTimeout(()=>$("wipe").textContent="Clear journal",4000);return}
   armed=0;trades=[];sel=null;month=null;pickedDay=null;persist();$("wipe").textContent="Clear journal";render();say("Journal cleared.")};
 
 /* background */
-let media=null,mediaURL=null,off={x:0,y:0},recording=false;
+let media=null,mediaURL=null,videoBlob=null,off={x:0,y:0},recording=false;
 const idb=(mode,fn)=>new Promise((res,rej)=>{const o=indexedDB.open("blackbook",1);o.onupgradeneeded=()=>o.result.createObjectStore("m");o.onerror=()=>rej(o.error);
   o.onsuccess=()=>{const tx=o.result.transaction("m",mode),q=fn(tx.objectStore("m"));tx.oncomplete=()=>{res(q.result);o.result.close()};tx.onerror=()=>rej(tx.error)}});
 function setMedia(blob){
-  if(media?.pause)media.pause();if(mediaURL)URL.revokeObjectURL(mediaURL);media=null;mediaURL=null;off={x:0,y:0};$("vid").hidden=true;
+  if(media?.pause)media.pause();if(mediaURL)URL.revokeObjectURL(mediaURL);media=null;mediaURL=null;videoBlob=null;off={x:0,y:0};$("vid").hidden=true;$("share").hidden=true;
   if(!blob)return draw();
   mediaURL=URL.createObjectURL(blob);
   if(blob.type.startsWith("video")){const v=document.createElement("video");v.muted=true;v.loop=true;v.playsInline=true;
-    v.onloadeddata=()=>{media=v;$("vid").hidden=!(window.MediaRecorder&&$("card").captureStream);v.play().catch(()=>{});loop()};v.onerror=()=>say("This browser cannot play that video. Try an MP4.");v.src=mediaURL}
+    v.onloadeddata=()=>{media=v;videoBlob=blob;$("vid").hidden=false;v.play().catch(()=>{});loop()};v.onerror=()=>say("This browser cannot play that video. Try an MP4.");v.src=mediaURL}
   else{const i=new Image();i.onload=()=>{media=i;draw()};i.onerror=()=>say("This browser cannot open that image. Try a JPG or PNG.");i.src=mediaURL}
 }
 let looping=false;
-function loop(){if(looping)return;looping=true;const tick=()=>{if(!(media&&media.tagName==="VIDEO")){looping=false;return}draw();requestAnimationFrame(tick)};tick()}
+function loop(){if(looping)return;looping=true;let last=0;const tick=now=>{if(!(media&&media.tagName==="VIDEO")){looping=false;return}if(!recording&&now-last>=32){last=now;paint()}requestAnimationFrame(tick)};requestAnimationFrame(tick)}
 $("bg").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||recording)return;setMedia(f);idb("readwrite",s=>s.put(f,"bg")).catch(()=>{})};
 $("nobg").onclick=()=>{if(recording)return;setMedia(null);idb("readwrite",s=>s.delete("bg")).catch(()=>{})};
 
@@ -306,21 +324,27 @@ function cardData(){
   if(scope==="month"){const k=`${month.getFullYear()}-${pad(month.getMonth()+1)}`;l=list.filter(t=>t.time.startsWith(k));title=MONTHS[month.getMonth()].toUpperCase();date=String(month.getFullYear());if(!l.length)return null}
   const s=summary(l);return{title,sub:`${s.n} TRADE${s.n===1?"":"S"}`,net:s.net,list:l,date,curve:s.curve,cells:[["WIN RATE",s.win+"%"],["TRADES",String(s.n)]]};
 }
-/* while recording, the text layer is drawn once and reused on every frame */
-let layer=null,frozen=null,recSize=1;
-function draw(){
-  const c=layer||$("card"),[W,H]=$("shape").value.split("x").map(n=>Math.round(n*recSize));if(c.width!==W||c.height!==H){c.width=W;c.height=H}
-  const x=c.getContext("2d"),u=Math.min(W,H)/1080,P=72*u;
-  if(layer)x.clearRect(0,0,W,H);else{
-  x.fillStyle="#000";x.fillRect(0,0,W,H);
-  if(media){const mw=media.videoWidth||media.naturalWidth,mh=media.videoHeight||media.naturalHeight,k=Math.max(W/mw,H/mh)*$("zoom").value/100,w=mw*k,h=mh*k;
-    off.x=Math.max(-(w-W)/2,Math.min((w-W)/2,off.x));off.y=Math.max(-(h-H)/2,Math.min((h-H)/2,off.y));
-    x.drawImage(media,(W-w)/2+off.x,(H-h)/2+off.y,w,h);
+const size=()=>$("shape").value.split("x").map(Number);
+const overlay=document.createElement("canvas");
+function paintBack(x,W,H,src,sw,sh,scale){
+  const u=Math.min(W,H)/1080;x.fillStyle="#000";x.fillRect(0,0,W,H);
+  if(src){const k=Math.max(W/sw,H/sh)*$("zoom").value/100,w=sw*k,h=sh*k,
+      ox=Math.max(-(w-W)/2,Math.min((w-W)/2,off.x*scale)),oy=Math.max(-(h-H)/2,Math.min((h-H)/2,off.y*scale));
+    off.x=ox/scale;off.y=oy/scale;x.drawImage(src,(W-w)/2+ox,(H-h)/2+oy,w,h);
     if($("mono").checked){x.globalCompositeOperation="saturation";x.fillStyle="#000";x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over"}}
   else{x.strokeStyle="#242424";x.lineWidth=2*u;for(let i=-H;i<W;i+=28*u){x.beginPath();x.moveTo(i,H);x.lineTo(i+H,0);x.stroke()}}
   x.fillStyle=`rgba(0,0,0,${$("dark").value/100})`;x.fillRect(0,0,W,H);
-  if(frozen){x.drawImage(frozen,0,0);return}
-  }
+}
+function paint(){
+  const c=$("card"),[W,H]=size();if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  const x=c.getContext("2d");
+  paintBack(x,W,H,media,media&&(media.videoWidth||media.naturalWidth),media&&(media.videoHeight||media.naturalHeight),1);
+  x.drawImage(overlay,0,0);
+}
+function draw(){const[W,H]=size();paintText(overlay,W,H);paint();$("share").hidden=true}
+function paintText(c,W,H){
+  c.width=W;c.height=H;
+  const x=c.getContext("2d"),u=Math.min(W,H)/1080,P=72*u;
   const d=cardData();x.textBaseline="alphabetic";
   const font=(wt,sz,fam="--disp",st="normal")=>{x.font=`${wt} ${sz}px ${fam==="--disp"?'Archivo, "Arial Narrow", Arial':'"IBM Plex Mono", monospace'}`;x.fontStretch=st};
   const text=(s,px,py,col="#fff",al="left",max)=>{x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py,max)};
@@ -367,7 +391,7 @@ function draw(){
 $("handle").value=store.get("bb.handle")||"";$("handle").oninput=()=>{store.set("bb.handle",$("handle").value);draw()};
 let drag=null;const cv=$("card");
 cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!drag)return;const k=cv.width/cv.clientWidth;off.x+=(e.clientX-drag.x)*k;off.y+=(e.clientY-drag.y)*k;drag={x:e.clientX,y:e.clientY};draw()};
+cv.onpointermove=e=>{if(!drag||recording)return;const k=cv.width/cv.clientWidth;off.x+=(e.clientX-drag.x)*k;off.y+=(e.clientY-drag.y)*k;drag={x:e.clientX,y:e.clientY};paint();$("share").hidden=true};
 cv.onpointerup=cv.onpointercancel=()=>drag=null;
 
 /* saving: inside claude.ai use the downloads capability, elsewhere a normal link */
@@ -380,30 +404,49 @@ async function save(filename,blob){
   }catch(err){say(err.code==="declined"?"Save cancelled.":"Could not save. "+(err.message||""))}
 }
 $("backup").onclick=()=>{const t=trades;if(!t.length)return say("Nothing to back up yet.");save("blackbook-backup.json",new Blob([JSON.stringify({cur,trades:t})],{type:"application/json"}))};
-$("png").onclick=()=>{draw();cv.toBlob(b=>b?save("blackbook-card.png",b):say("Could not make the image."),"image/png")};
+/* phones: hand the file to the share sheet (Photos, TikTok) from a fresh tap */
+let pending=null;
+async function deliver(name,blob){
+  const file=new File([blob],name,{type:blob.type});
+  if(dl===undefined&&matchMedia("(pointer:coarse)").matches&&navigator.canShare?.({files:[file]})){pending=file;$("share").hidden=false;say("Ready. Tap Save to phone or share.")}
+  else await save(name,blob);
+}
+$("share").onclick=async()=>{try{await navigator.share({files:[pending]});say("Done.")}catch(err){if(err.name!=="AbortError")save(pending.name,pending)}};
+$("png").onclick=()=>{draw();cv.toBlob(b=>b?deliver("blackbook-card.png",b):say("Could not make the image."),"image/png")};
+
+/* video is encoded frame by frame: steady 30 fps H.264, with the source sound */
+const MEDIABUNNY="https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/dist/bundles/mediabunny.min.mjs";
 $("vid").onclick=async()=>{
-  const v=media;if(recording||!v||v.tagName!=="VIDEO")return;
-  const type=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
-  if(!type)return say("This browser cannot record video. Try Chrome or Edge.");
-  recording=true;$("vid").disabled=true;
+  if(recording||!videoBlob)return;
+  if(!window.VideoEncoder)return say("This browser cannot make videos. Update your phone, or use Chrome.");
+  recording=true;$("vid").disabled=true;$("share").hidden=true;media.pause();
   try{
-    v.loop=false;v.pause();
-    if(v.currentTime>0){const seeked=new Promise(r=>{v.onseeked=r;setTimeout(r,2000)});v.currentTime=0;await seeked;v.onseeked=null}
-    /* 720p records smoothly on phones */
-    recSize=2/3;off.x*=recSize;off.y*=recSize;
-    layer=document.createElement("canvas");draw();frozen=layer;layer=null;draw();
-    const stream=cv.captureStream(30);
-    const src=(v.captureStream||v.mozCaptureStream)?.call(v);src?.getAudioTracks().forEach(t=>stream.addTrack(t));
-    const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),parts=[];
-    rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-    const done=new Promise(r=>rec.onstop=r);await v.play();rec.start();say("Recording. Keep this tab open.");
-    const secs=Math.min(30,Number.isFinite(v.duration)?v.duration:30);
-    await new Promise(r=>{const t=setTimeout(r,secs*1000);v.onended=()=>{clearTimeout(t);r()}});
-    rec.stop();await done;
-    await save("blackbook-card."+(type.includes("mp4")?"mp4":"webm"),new Blob(parts,{type:type.split(";")[0]}));
-  }catch(err){say("Video recording failed. "+err.message)}
-  if(recSize!==1){off.x/=recSize;off.y/=recSize}
-  recSize=1;frozen=null;layer=null;v.onended=null;v.loop=true;v.play().catch(()=>{});recording=false;$("vid").disabled=false;
+    say("Preparing video…");
+    const mb=await import(MEDIABUNNY);
+    let[W,H]=size();
+    if(!await mb.canEncodeVideo("avc",{width:W,height:H})){W=Math.round(W*2/3);H=Math.round(H*2/3)}
+    const scale=W/size()[0],codec=await mb.getFirstEncodableVideoCodec(["avc","vp9"],{width:W,height:H});
+    if(!codec)throw new Error("This browser has no video encoder.");
+    const text=document.createElement("canvas"),out=document.createElement("canvas"),raw=document.createElement("canvas");
+    paintText(text,W,H);out.width=W;out.height=H;
+    const ox=out.getContext("2d"),rx=raw.getContext("2d");
+    const input=new mb.Input({source:new mb.BlobSource(videoBlob),formats:mb.ALL_FORMATS});
+    const output=new mb.Output({format:new mb.Mp4OutputFormat({fastStart:"in-memory"}),target:new mb.BufferTarget()});
+    const job=await mb.Conversion.init({input,output,showWarnings:false,
+      trim:{end:Math.min(30,Number.isFinite(media.duration)?media.duration:30)},
+      video:{codec,frameRate:30,quality:mb.QUALITY_HIGH,forceTranscode:true,allowTransformationMetadata:false,processedWidth:W,processedHeight:H,
+        process:frame=>{
+          const w=frame.displayWidth,h=frame.displayHeight;if(raw.width!==w||raw.height!==h){raw.width=w;raw.height=h}
+          frame.draw(rx,0,0,w,h);paintBack(ox,W,H,raw,w,h,scale);ox.drawImage(text,0,0);return out}},
+      audio:{codec:"aac"}});
+    if(!job.isValid||job.discardedTracks.some(d=>d.track.type==="video"))throw new Error("This video format is not supported. Try an MP4.");
+    const silent=job.discardedTracks.some(d=>d.track.type==="audio");
+    job.onProgress=p=>say(`Making video ${Math.round(p*100)}%. Keep this page open.`);
+    await job.execute();
+    await deliver("blackbook-card.mp4",new Blob([output.target.buffer],{type:"video/mp4"}));
+    if(silent)say("Video made, but this browser could not keep its sound.");
+  }catch(err){say("Could not make the video. "+err.message)}
+  recording=false;$("vid").disabled=false;media?.play?.().catch(()=>{});
 };
 
 render();
