@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><title>Blackbook trade journal</title>
 <meta name="claude:search" content="Black and white MT5 trading journal and PnL card maker. Import a MetaTrader 5 history report, see an equity curve and profit calendar, and put trades on your own photo or video.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Grotesk:wght@700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* layout: masthead, huge net figure + equity line, calendar beside trade tape, card studio */
 :root{--ink:#000;--panel:#0d0d0d;--line:#2a2a2a;--dim:#8c8c8c;--paper:#fff;--up:#4dffaa;--down:#ff4d5e;color-scheme:dark;
@@ -22,7 +22,7 @@ input[type=checkbox]{accent-color:#fff}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .btn:focus-within{outline:2px solid var(--paper)}
 #msg{min-height:20px;margin:10px 0;color:var(--dim)}
-.net{font:900 clamp(56px,13vw,168px)/.9 var(--disp);font-stretch:70%;margin:6px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.net{font:700 clamp(40px,7vw,72px)/1.1 "Space Grotesk",var(--disp);margin:6px 0 12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border-block:1px solid var(--line)}
 .stats div{padding:12px 0}
 .stats b{display:block;font:700 24px/1.2 var(--disp);font-variant-numeric:tabular-nums}
@@ -306,14 +306,14 @@ function draw(){
   const handle=$("handle").value.trim();
   const curve=(px,py,w,h,col)=>{if(!d.curve)return;const g=points(d.curve,w,h,4*u);x.strokeStyle=col;x.lineWidth=5*u;x.lineJoin="round";x.beginPath();g.xy.forEach(([a,b],i)=>i?x.lineTo(px+a,py+b):x.moveTo(px+a,py+b));x.stroke()};
   const shade=(up,down,flat)=>d.net>0?up:d.net<0?down:flat;
-  const fit=(s,sz,max)=>{font(900,sz,"--disp","condensed");const w=x.measureText(s).width;if(w>max)font(900,sz*max/w,"--disp","condensed")};
+  const fit=(s,sz,max)=>{const set=z=>{x.font=`700 ${z}px "Space Grotesk", Arial`;x.fontStretch="normal"};set(sz);const w=x.measureText(s).width;if(w>max)set(sz*max/w)};
   const cells=(px,py,gap,col,lab)=>d.cells.forEach(([k,v],i)=>{const cx=px+i*gap;font(400,22*u,"--mono");text(k,cx,py,lab);font(600,38*u,"--mono");text(v,cx,py+48*u,col,"left",gap-20*u)});
   if(layout==="slab"){
     x.shadowBlur=0;const h=Math.min(H*.5,500*u),top=H-h;
     x.fillStyle="#fff";x.fillRect(0,top,W,h);
     font(800,46*u,"--disp","expanded");text(d.title,P,top+78*u,"#000");const tw=x.measureText(d.title).width;
     font(500,26*u,"--mono");text(d.sub,P+tw+28*u,top+76*u,"#000");
-    fit(big,230*u,W-2*P);text(big,P,top+275*u,shade("#008a4b","#d01f33","#000"));
+    fit(big,170*u,W-2*P);text(big,P,top+275*u,shade("#008a4b","#d01f33","#000"));
     font(500,26*u,"--mono");text(unit,W-P,top+78*u,"#000","right");
     cells(P,top+340*u,Math.min(290*u,(W-2*P)/2),"#000","#666");
     if(W>H)curve(W*.55,top+310*u,W*.45-P,90*u,"#000");
@@ -323,7 +323,7 @@ function draw(){
     const mid=layout==="centre",px=mid?W/2:P,al=mid?"center":"left",cy=H/2;
     font(800,60*u,"--disp","expanded");text(d.title,px,cy-190*u,"#fff",al,W-2*P);
     font(500,28*u,"--mono");text(d.sub+(unit?"  "+unit:""),px,cy-135*u,"#fff",al);
-    fit(big,290*u,W-2*P);text(big,px,cy+130*u,shade("#4dffaa","#ff4d5e","#fff"),al);
+    fit(big,200*u,W-2*P);text(big,px,cy+130*u,shade("#4dffaa","#ff4d5e","#fff"),al);
     const gap=Math.min(320*u,(W-2*P)/2),sx=mid?W/2-gap+40*u:P;
     cells(sx,cy+210*u,gap,"#fff","#bbb");
     curve(P,H-P-190*u,W-2*P,100*u,"#fff");
@@ -371,7 +371,7 @@ $("vid").onclick=async()=>{
 };
 
 render();
-document.fonts?.load('900 100px Archivo').then(draw,()=>{});document.fonts?.ready.then(draw);
+document.fonts?.load('900 100px Archivo').then(draw,()=>{});document.fonts?.load('700 100px "Space Grotesk"').then(draw,()=>{});document.fonts?.ready.then(draw);
 idb("readonly",s=>s.get("bg")).then(b=>b&&setMedia(b)).catch(()=>{});
 </script>
 </body></html>
