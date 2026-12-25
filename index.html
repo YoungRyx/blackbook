@@ -131,19 +131,9 @@ const dkey=t=>t.slice(0,10);
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 let cur=(store.get("bb.cur"))||"USD";
 
-function examples(){
-  const out=[],now=new Date();let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
-  for(let i=45;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);if(d.getDay()%6===0||r()<.25)continue;
-    const n=1+Math.floor(r()*2);for(let j=0;j<n;j++){
-      const sym=["XAUUSD","US30","NAS100","EURUSD"][Math.floor(r()*4)],base={XAUUSD:4200,US30:51800,NAS100:27900,EURUSD:1.16}[sym];
-      const side=r()<.5?"BUY":"SELL",net=+((r()-.4)*320).toFixed(2),mv=base*.002*(net/160)*(side==="BUY"?1:-1),dg=sym==="EURUSD"?5:2;
-      out.push({id:"ex"+i+"-"+j,symbol:sym,side,lots:[.1,.5,1][Math.floor(r()*3)],entry:+base.toFixed(dg),exit:+(base+mv).toFixed(dg),net,
-        time:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(9+j*4)}:30`,src:"example"});}}
-  return out;
-}
 let saved=store.get("bb.trades");
-let trades=Array.isArray(saved)?saved:examples();
-const isEx=()=>trades.some(t=>t.src==="example");
+/* drop sample trades left over from earlier versions */
+let trades=Array.isArray(saved)?saved.filter(t=>t.src!=="example"):[];
 let sel=null,month=null,scope="trade",pickedDay=null;
 
 const tone=n=>n>0?"gain":n<0?"loss":"";
@@ -162,12 +152,13 @@ function render(){
   const list=sorted(),s=summary(list);
   if(!sel||!trades.some(t=>t.id===sel))sel=list.at(-1)?.id||null;
   if(!month){const d=list.at(-1)?.time;month=d?new Date(+d.slice(0,4),+d.slice(5,7)-1,1):new Date()}
-  $("netlab").textContent=(isEx()?"Example data. Import your report to replace it. ":"")+"Net result, "+cur;
+  $("netlab").textContent=(trades.length?"":"Import your MT5 report or add a trade to start. ")+"Net result, "+cur;
   $("net").textContent=fmt(s.net);$("net").className="net "+tone(s.net);
   $("stats").replaceChildren(...[["Trades",s.n],["Win rate",s.win+"%"],["Profit factor",s.pf],["Best trade",fmt(s.best)],["Max drawdown",fmt(s.dd,false)]].map(([k,v])=>{
     const d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;if(k==="Best trade")b.className=tone(s.best);d.append(a,b);return d}));
   const g=points(s.curve,1000,220,8),line=g.xy.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ");
   $("curve").innerHTML=`<polygon points="0,${g.zero} ${line} 1000,${g.zero}" fill="#fff" fill-opacity=".12"/><line x1="0" x2="1000" y1="${g.zero}" y2="${g.zero}" stroke="#555" stroke-dasharray="4 6" vector-effect="non-scaling-stroke"/><polyline points="${line}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  $("curve").style.display=list.length?"":"none";
   calendar();
   $("rows").replaceChildren(...list.reverse().slice(0,500).map(t=>{
     const tr=document.createElement("tr");tr.tabIndex=0;if(t.id===sel)tr.className="sel";
@@ -230,7 +221,7 @@ async function readReport(file){
   return[...doc.querySelectorAll("tr")].map(tr=>[...tr.children].filter(c=>!c.classList.contains("hidden")).map(c=>c.textContent.trim()));
 }
 function merge(list){
-  const base=trades.filter(t=>t.src!=="example"),ids=new Set(base.map(t=>t.id)),fresh=list.filter(t=>!ids.has(t.id));
+  const base=trades,ids=new Set(base.map(t=>t.id)),fresh=list.filter(t=>!ids.has(t.id));
   trades=base.concat(fresh);return fresh.length;
 }
 const persist=()=>{store.set("bb.cur",cur);return store.set("bb.trades",trades)};
@@ -350,7 +341,7 @@ async function save(filename,blob){
     say("Saved "+filename+".");
   }catch(err){say(err.code==="declined"?"Save cancelled.":"Could not save. "+(err.message||""))}
 }
-$("backup").onclick=()=>{const t=trades.filter(t=>t.src!=="example");if(!t.length)return say("Nothing to back up yet. Example trades are not included.");save("blackbook-backup.json",new Blob([JSON.stringify({cur,trades:t})],{type:"application/json"}))};
+$("backup").onclick=()=>{const t=trades;if(!t.length)return say("Nothing to back up yet.");save("blackbook-backup.json",new Blob([JSON.stringify({cur,trades:t})],{type:"application/json"}))};
 $("png").onclick=()=>{draw();cv.toBlob(b=>b?save("blackbook-card.png",b):say("Could not make the image."),"image/png")};
 $("vid").onclick=async()=>{
   const v=media;if(recording||!v||v.tagName!=="VIDEO")return;
