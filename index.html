@@ -1,0 +1,375 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body><title>Blackbook trade journal</title>
+<meta name="claude:search" content="Black and white MT5 trading journal and PnL card maker. Import a MetaTrader 5 history report, see an equity curve and profit calendar, and put trades on your own photo or video.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* layout: masthead, huge net figure + equity line, calendar beside trade tape, card studio */
+:root{--ink:#000;--panel:#0d0d0d;--line:#2a2a2a;--dim:#8c8c8c;--paper:#fff;color-scheme:dark;
+--disp:Archivo,"Arial Narrow",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{background:var(--ink);color:var(--paper);font:13px/1.55 var(--mono)}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header,.row,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header{justify-content:space-between;border-bottom:2px solid var(--paper);padding-bottom:12px}
+.logo{font:900 26px/1 var(--disp);font-stretch:125%;letter-spacing:-.01em}
+h2{font:800 22px/1.1 var(--disp);font-stretch:118%;margin:0}
+button,.btn,select,input{font:500 12px var(--mono);color:var(--paper);background:var(--ink);border:1px solid var(--line);border-radius:0;padding:9px 12px}
+button,.btn,select{cursor:pointer}
+button:hover,.btn:hover{border-color:var(--paper)}
+button.solid,.btn.solid,button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+input[type=checkbox]{accent-color:#fff}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.btn:focus-within{outline:2px solid var(--paper)}
+#msg{min-height:20px;margin:10px 0;color:var(--dim)}
+.net{font:900 clamp(56px,13vw,168px)/.9 var(--disp);font-stretch:70%;margin:6px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border-block:1px solid var(--line)}
+.stats div{padding:12px 0}
+.stats b{display:block;font:700 24px/1.2 var(--disp);font-variant-numeric:tabular-nums}
+.stats span,.lab{color:var(--dim)}
+#curve{width:100%;height:220px;display:block;margin-top:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px;margin-top:40px}
+.two>*{min-width:0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:12px}
+.cal i{font-style:normal;color:var(--dim);font-size:11px}
+.day{aspect-ratio:1;border:1px solid var(--line);padding:3px 4px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;overflow:hidden;min-width:0}
+.day.up{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.day.down{background:repeating-linear-gradient(135deg,#000 0 4px,#555 4px 6px);border-color:var(--paper)}
+.day.down span{background:#000;align-self:flex-start;padding:0 2px}
+.scroll{max-height:420px;overflow:auto;margin-top:12px;border-top:1px solid var(--paper)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--dim);font-weight:400;position:sticky;top:0;background:var(--ink)}
+tbody tr{cursor:pointer}tbody tr:hover,tr.sel{background:#222}
+.loss{color:var(--dim)}
+details{margin-top:12px;border:1px solid var(--line);padding:10px 12px}
+summary{cursor:pointer}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}
+form input,form select{width:100%;min-width:0}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:24px;margin-top:14px}
+@media(max-width:800px){.studio{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);display:flex;justify-content:center;padding:12px;align-self:start;min-width:0}
+#card{max-width:100%;max-height:72vh;touch-action:none;cursor:grab}
+.ctl{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ctl label.f{display:grid;gap:4px;color:var(--dim)}
+.ctl input[type=range]{padding:0;border:0;accent-color:#fff;width:100%}
+.studiohead{margin-top:48px;border-top:2px solid var(--paper);padding-top:16px}
+</style>
+<div class="wrap">
+<header>
+  <div class="logo">BLACKBOOK</div>
+  <div class="row">
+    <label class="btn solid">Import MT5 report<input type="file" id="imp" accept=".htm,.html,.xlsx,.csv,.json"></label>
+    <button id="backup">Back up</button>
+    <button id="wipe">Clear journal</button>
+  </div>
+</header>
+<p id="msg" role="status"></p>
+<details><summary>How to get your report from MT5</summary>
+<p>In MT5 desktop (set to English), open the Toolbox, then the History tab. Right-click, choose the period, then Report, then HTML or Open XML. Import that file here. Importing again only adds new trades.</p></details>
+
+<section style="margin-top:24px">
+  <div class="lab" id="netlab">Net result</div>
+  <div class="net" id="net">0.00</div>
+  <div class="stats" id="stats"></div>
+  <svg id="curve" viewBox="0 0 1000 220" preserveAspectRatio="none" aria-label="Running net result"></svg>
+</section>
+
+<div class="two">
+  <section>
+    <div class="bar" style="justify-content:space-between"><h2 id="month"></h2><div class="row"><button id="prev" aria-label="Previous month">←</button><button id="next" aria-label="Next month">→</button></div></div>
+    <div class="cal" id="cal"></div>
+    <p class="lab">White is a winning day, stripes are a losing day. Tap a day to put it on a card.</p>
+  </section>
+  <section>
+    <h2>Trades</h2>
+    <div class="scroll"><table><thead><tr><th>Symbol</th><th>Side</th><th>Lots</th><th>Closed</th><th>Net</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <details><summary>Add a trade by hand</summary>
+      <form id="add">
+        <input name="symbol" id="f-sym" placeholder="Symbol (XAUUSD)" required aria-label="Symbol">
+        <select name="side" id="f-side" aria-label="Side"><option>BUY</option><option>SELL</option></select>
+        <input name="lots" id="f-lots" type="number" step="0.01" min="0.01" placeholder="Lots" required aria-label="Lots">
+        <input name="entry" id="f-entry" type="number" step="any" placeholder="Entry price" required aria-label="Entry price">
+        <input name="exit" id="f-exit" type="number" step="any" placeholder="Exit price" required aria-label="Exit price">
+        <input name="net" id="f-net" type="number" step="0.01" placeholder="Net profit" required aria-label="Net profit">
+        <input name="time" id="f-time" type="datetime-local" required aria-label="Close time">
+        <button class="solid">Save trade</button>
+      </form>
+    </details>
+  </section>
+</div>
+
+<h2 class="studiohead">Card studio</h2>
+<div class="studio">
+  <div class="stage"><canvas id="card" width="1920" height="1080"></canvas></div>
+  <div class="ctl">
+    <div class="row" id="scope"><button data-v="trade" aria-pressed="true">Trade</button><button data-v="day">Day</button><button data-v="month">Month</button><button data-v="all">All</button></div>
+    <label class="btn solid">Add photo or video<input type="file" id="bg" accept="image/*,video/*"></label>
+    <button id="nobg">Remove background</button>
+    <label class="f">Layout<select id="layout"><option value="slab">Slab</option><option value="side">Side</option><option value="centre">Centre</option></select></label>
+    <label class="f">Shape<select id="shape"><option value="1920x1080">Wide 16:9</option><option value="1080x1350">Post 4:5</option><option value="1080x1920">Story 9:16</option><option value="1080x1080">Square</option></select></label>
+    <label class="f">Darkness<input type="range" id="dark" min="0" max="85" value="35"></label>
+    <label class="f">Zoom<input type="range" id="zoom" min="100" max="250" value="100"></label>
+    <label class="f">Your name<input id="handle" maxlength="24" placeholder="@yourname"></label>
+    <label class="row"><input type="checkbox" id="mono" checked> Black and white background</label>
+    <label class="row"><input type="checkbox" id="hide"> Hide money amount</label>
+    <button class="solid" id="png">Save image</button>
+    <button id="vid" hidden>Save video (up to 30 s)</button>
+    <span class="lab">Drag the card to move the background.</span>
+  </div>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+const say=t=>$("msg").textContent=t;
+const pad=n=>String(n).padStart(2,"0");
+const dkey=t=>t.slice(0,10);
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+let cur=(store.get("bb.cur"))||"USD";
+
+function examples(){
+  const out=[],now=new Date();let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=45;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);if(d.getDay()%6===0||r()<.25)continue;
+    const n=1+Math.floor(r()*2);for(let j=0;j<n;j++){
+      const sym=["XAUUSD","US30","NAS100","EURUSD"][Math.floor(r()*4)],base={XAUUSD:4200,US30:51800,NAS100:27900,EURUSD:1.16}[sym];
+      const side=r()<.5?"BUY":"SELL",net=+((r()-.4)*320).toFixed(2),mv=base*.002*(net/160)*(side==="BUY"?1:-1),dg=sym==="EURUSD"?5:2;
+      out.push({id:"ex"+i+"-"+j,symbol:sym,side,lots:[.1,.5,1][Math.floor(r()*3)],entry:+base.toFixed(dg),exit:+(base+mv).toFixed(dg),net,
+        time:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(9+j*4)}:30`,src:"example"});}}
+  return out;
+}
+let saved=store.get("bb.trades");
+let trades=Array.isArray(saved)?saved:examples();
+const isEx=()=>trades.some(t=>t.src==="example");
+let sel=null,month=null,scope="trade",pickedDay=null;
+
+const fmt=(n,sign=true)=>(sign?(n>0?"+":n<0?"−":""):n<0?"−":"")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const sorted=()=>[...trades].sort((a,b)=>a.time.localeCompare(b.time));
+function summary(list){
+  const net=list.reduce((a,t)=>a+t.net,0),w=list.filter(t=>t.net>0),l=list.filter(t=>t.net<0);
+  const gw=w.reduce((a,t)=>a+t.net,0),gl=-l.reduce((a,t)=>a+t.net,0);
+  let run=0,peak=0,dd=0;const curve=[0];for(const t of list){run+=t.net;curve.push(run);peak=Math.max(peak,run);dd=Math.max(dd,peak-run)}
+  return{net,n:list.length,win:list.length?Math.round(w.length/list.length*100):0,pf:gl?(gw/gl).toFixed(2):gw?"No losses":"0.00",dd,best:list.length?Math.max(...list.map(t=>t.net)):0,curve};
+}
+function points(curve,w,h,p){const lo=Math.min(0,...curve),hi=Math.max(0,...curve),k=(hi-lo)||1;
+  return{xy:curve.map((v,i)=>[i/Math.max(1,curve.length-1)*w,h-p-(v-lo)/k*(h-2*p)]),zero:h-p-(0-lo)/k*(h-2*p)}}
+
+function render(){
+  const list=sorted(),s=summary(list);
+  if(!sel||!trades.some(t=>t.id===sel))sel=list.at(-1)?.id||null;
+  if(!month){const d=list.at(-1)?.time;month=d?new Date(+d.slice(0,4),+d.slice(5,7)-1,1):new Date()}
+  $("netlab").textContent=(isEx()?"Example data. Import your report to replace it. ":"")+"Net result, "+cur;
+  $("net").textContent=fmt(s.net);
+  $("stats").replaceChildren(...[["Trades",s.n],["Win rate",s.win+"%"],["Profit factor",s.pf],["Best trade",fmt(s.best)],["Max drawdown",fmt(s.dd,false)]].map(([k,v])=>{
+    const d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;d.append(a,b);return d}));
+  const g=points(s.curve,1000,220,8),line=g.xy.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ");
+  $("curve").innerHTML=`<polygon points="0,${g.zero} ${line} 1000,${g.zero}" fill="#fff" fill-opacity=".12"/><line x1="0" x2="1000" y1="${g.zero}" y2="${g.zero}" stroke="#555" stroke-dasharray="4 6" vector-effect="non-scaling-stroke"/><polyline points="${line}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  calendar();
+  $("rows").replaceChildren(...list.reverse().slice(0,500).map(t=>{
+    const tr=document.createElement("tr");tr.tabIndex=0;if(t.id===sel)tr.className="sel";
+    [t.symbol,t.side,t.lots,t.time.slice(5,10)+" "+t.time.slice(11,16),fmt(t.net)].forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(i===4&&t.net<0)td.className="loss"});
+    const pick=()=>{sel=t.id;setScope("trade");render()};tr.onclick=pick;tr.onkeydown=e=>{if(e.key==="Enter")pick()};return tr}));
+  draw();
+}
+function calendar(){
+  const y=month.getFullYear(),m=month.getMonth();$("month").textContent=MONTHS[m]+" "+y;
+  const sums={};for(const t of trades)sums[dkey(t.time)]=(sums[dkey(t.time)]||0)+t.net;
+  const els=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>{const i=document.createElement("i");i.textContent=d;return i});
+  for(let i=0;i<(new Date(y,m,1).getDay()+6)%7;i++)els.push(document.createElement("span"));
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+    const k=`${y}-${pad(m+1)}-${pad(d)}`,v=sums[k],b=document.createElement("button");b.className="day"+(v>0?" up":v<0?" down":"");
+    const a=document.createElement("span");a.textContent=d;b.append(a);
+    if(v!==undefined){const c=document.createElement("span");c.textContent=(v>0?"+":v<0?"−":"")+Math.round(Math.abs(v));b.append(c);b.onclick=()=>{pickedDay=k;setScope("day");draw();$("card").scrollIntoView({behavior:"smooth",block:"center"})}}else b.disabled=true;
+    b.setAttribute("aria-label",k+(v!==undefined?" "+fmt(v):" no trades"));els.push(b)}
+  $("cal").replaceChildren(...els);
+}
+$("prev").onclick=()=>{month.setMonth(month.getMonth()-1);calendar();draw()};
+$("next").onclick=()=>{month.setMonth(month.getMonth()+1);calendar();draw()};
+
+/* import */
+const num=v=>{const n=parseFloat(String(v??"").replace(/[\s\u00a0,]/g,""));return Number.isFinite(n)?n:0};
+const iso=v=>{const m=String(v).match(/(\d{4})[.\-\/](\d\d)[.\-\/](\d\d)[ T](\d\d:\d\d)/);return m?`${m[1]}-${m[2]}-${m[3]}T${m[4]}`:null};
+function parseRows(rows){
+  const low=rows.map(r=>r.map(c=>String(c??"").trim().toLowerCase()));
+  const read=(kind)=>{
+    for(let h=0;h<low.length;h++){
+      const H=low[h];if(!(H.includes("symbol")&&H.includes("profit")&&H.includes("volume")&&H.includes("type")))continue;
+      const deals=H.includes("direction");if(deals!==(kind==="deals"))continue;
+      const at=n=>H.indexOf(n),last=n=>H.lastIndexOf(n),out=[];
+      if(!deals&&at("position")<0)continue;
+      for(let i=h+1;i<rows.length;i++){
+        const r=rows[i],time=iso(r[at("time")]);if(!time){if(out.length)break;continue}
+        const type=String(r[at("type")]).toLowerCase();if(!/buy|sell/.test(type))continue;
+        if(deals&&!/out/.test(low[i][at("direction")]))continue;
+        const net=num(r[at("profit")])+num(r[at("commission")])+num(r[at("swap")])+(at("fee")>=0?num(r[at("fee")]):0);
+        const closeT=deals?time:iso(r[last("time")]);if(!closeT)continue;
+        /* a closing deal trades the opposite way to the position */
+        const side=(type.includes("buy")!==deals)?"BUY":"SELL";
+        out.push({id:(deals?"d":"p")+String(r[at(deals?"deal":"position")]).trim(),symbol:String(r[at("symbol")]).trim().toUpperCase(),side,lots:num(r[at("volume")]),
+          entry:deals?null:num(r[at("price")]),exit:num(r[last("price")]),net:+net.toFixed(2),time:closeT,src:"report"});
+      }
+      if(out.length)return out;
+    }
+    return[];
+  };
+  const p=read("positions");return p.length?p:read("deals");
+}
+function currencyOf(rows){for(const r of rows.slice(0,15)){const m=r.join(" ").match(/\(([A-Z]{3}),/);if(m)return m[1]}return null}
+async function readReport(file){
+  const buf=await file.arrayBuffer(),name=file.name.toLowerCase();
+  if(name.endsWith(".xlsx")){if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Export HTML from MT5 instead.");
+    const wb=XLSX.read(buf);return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""})}
+  const u=new Uint8Array(buf);
+  const text=new TextDecoder(u[0]===255&&u[1]===254?"utf-16le":u[0]===254&&u[1]===255?"utf-16be":"utf-8").decode(buf);
+  if(name.endsWith(".csv"))return text.trim().split(/\r?\n/).map(l=>l.split(l.includes("\t")?"\t":l.includes(";")?";":",").map(c=>c.replace(/^"|"$/g,"")));
+  const doc=new DOMParser().parseFromString(text,"text/html");
+  return[...doc.querySelectorAll("tr")].map(tr=>[...tr.children].filter(c=>!c.classList.contains("hidden")).map(c=>c.textContent.trim()));
+}
+function merge(list){
+  const base=trades.filter(t=>t.src!=="example"),ids=new Set(base.map(t=>t.id)),fresh=list.filter(t=>!ids.has(t.id));
+  trades=base.concat(fresh);return fresh.length;
+}
+const persist=()=>{store.set("bb.cur",cur);return store.set("bb.trades",trades)};
+const valid=t=>t&&typeof t.id==="string"&&typeof t.symbol==="string"&&typeof t.time==="string"&&iso(t.time)&&Number.isFinite(t.net)&&["BUY","SELL"].includes(t.side)&&["report","manual"].includes(t.src);
+$("imp").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{
+    let list,c=null;
+    if(f.name.toLowerCase().endsWith(".json")){const j=JSON.parse(await f.text());list=(j.trades||[]).filter(valid);c=/^[A-Z]{3}$/.test(j.cur)?j.cur:null}
+    else{const rows=await readReport(f);list=parseRows(rows);c=currencyOf(rows)}
+    if(!list.length)return say("No closed trades found in that file. Use the History report from MT5 in English, as HTML or Open XML.");
+    const n=merge(list);if(c)cur=c;sel=null;month=null;const ok=persist();render();
+    say(`Added ${n} trades, skipped ${list.length-n} already here.`+(ok?"":" This browser would not save them, so use Back up."));
+  }catch(err){say("Could not read that file. "+err.message)}
+};
+$("add").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  const t={id:"m"+Date.now(),symbol:d.symbol.trim().toUpperCase(),side:d.side,lots:+d.lots,entry:+d.entry,exit:+d.exit,net:+d.net,time:d.time,src:"manual"};
+  merge([t]);sel=t.id;month=null;persist();setScope("trade");e.target.reset();render();say("Trade saved.")};
+let armed=0;
+$("wipe").onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();$("wipe").textContent="Tap again to clear";setTimeout(()=>$("wipe").textContent="Clear journal",4000);return}
+  armed=0;trades=[];sel=null;month=null;pickedDay=null;persist();$("wipe").textContent="Clear journal";render();say("Journal cleared.")};
+
+/* background */
+let media=null,mediaURL=null,off={x:0,y:0},recording=false;
+const idb=(mode,fn)=>new Promise((res,rej)=>{const o=indexedDB.open("blackbook",1);o.onupgradeneeded=()=>o.result.createObjectStore("m");o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const tx=o.result.transaction("m",mode),q=fn(tx.objectStore("m"));tx.oncomplete=()=>{res(q.result);o.result.close()};tx.onerror=()=>rej(tx.error)}});
+function setMedia(blob){
+  if(media?.pause)media.pause();if(mediaURL)URL.revokeObjectURL(mediaURL);media=null;mediaURL=null;off={x:0,y:0};$("vid").hidden=true;
+  if(!blob)return draw();
+  mediaURL=URL.createObjectURL(blob);
+  if(blob.type.startsWith("video")){const v=document.createElement("video");v.muted=true;v.loop=true;v.playsInline=true;
+    v.onloadeddata=()=>{media=v;$("vid").hidden=!(window.MediaRecorder&&$("card").captureStream);v.play().catch(()=>{});loop()};v.onerror=()=>say("This browser cannot play that video. Try an MP4.");v.src=mediaURL}
+  else{const i=new Image();i.onload=()=>{media=i;draw()};i.onerror=()=>say("This browser cannot open that image. Try a JPG or PNG.");i.src=mediaURL}
+}
+let looping=false;
+function loop(){if(looping)return;looping=true;const tick=()=>{if(!(media&&media.tagName==="VIDEO")){looping=false;return}draw();requestAnimationFrame(tick)};tick()}
+$("bg").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||recording)return;setMedia(f);idb("readwrite",s=>s.put(f,"bg")).catch(()=>{})};
+$("nobg").onclick=()=>{if(recording)return;setMedia(null);idb("readwrite",s=>s.delete("bg")).catch(()=>{})};
+
+/* card */
+function setScope(v){scope=v;document.querySelectorAll("#scope button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v))}
+document.querySelectorAll("#scope button").forEach(b=>b.onclick=()=>{setScope(b.dataset.v);draw()});
+function cardData(){
+  const list=sorted();if(!list.length)return null;
+  if(scope==="trade"){const t=list.find(t=>t.id===sel)||list.at(-1);
+    return{title:t.symbol,sub:`${t.side}  ${t.lots} LOT`,net:t.net,list:[t],date:t.time.slice(0,10).replaceAll("-","."),
+      cells:[["ENTRY",t.entry===null?"n/a":String(t.entry)],["EXIT",String(t.exit)]]}}
+  let l=list,title="ALL TIME",date=`${list[0].time.slice(0,10)} to ${list.at(-1).time.slice(0,10)}`.replaceAll("-",".");
+  if(scope==="day"){const k=pickedDay&&list.some(t=>dkey(t.time)===pickedDay)?pickedDay:dkey(list.at(-1).time);l=list.filter(t=>dkey(t.time)===k);title="ONE DAY";date=k.replaceAll("-",".")}
+  if(scope==="month"){const k=`${month.getFullYear()}-${pad(month.getMonth()+1)}`;l=list.filter(t=>t.time.startsWith(k));title=MONTHS[month.getMonth()].toUpperCase();date=String(month.getFullYear());if(!l.length)return null}
+  const s=summary(l);return{title,sub:`${s.n} TRADE${s.n===1?"":"S"}`,net:s.net,list:l,date,curve:s.curve,cells:[["WIN RATE",s.win+"%"],["TRADES",String(s.n)]]};
+}
+function draw(){
+  const c=$("card"),[W,H]=$("shape").value.split("x").map(Number);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  const x=c.getContext("2d"),u=Math.min(W,H)/1080,P=72*u;
+  x.fillStyle="#000";x.fillRect(0,0,W,H);
+  if(media){const mw=media.videoWidth||media.naturalWidth,mh=media.videoHeight||media.naturalHeight,k=Math.max(W/mw,H/mh)*$("zoom").value/100,w=mw*k,h=mh*k;
+    off.x=Math.max(-(w-W)/2,Math.min((w-W)/2,off.x));off.y=Math.max(-(h-H)/2,Math.min((h-H)/2,off.y));
+    x.filter=$("mono").checked?"grayscale(1) contrast(1.1)":"none";x.drawImage(media,(W-w)/2+off.x,(H-h)/2+off.y,w,h);x.filter="none"}
+  else{x.strokeStyle="#242424";x.lineWidth=2*u;for(let i=-H;i<W;i+=28*u){x.beginPath();x.moveTo(i,H);x.lineTo(i+H,0);x.stroke()}}
+  x.fillStyle=`rgba(0,0,0,${$("dark").value/100})`;x.fillRect(0,0,W,H);
+  const d=cardData();x.textBaseline="alphabetic";
+  const font=(wt,sz,fam="--disp",st="normal")=>{x.font=`${wt} ${sz}px ${fam==="--disp"?'Archivo, "Arial Narrow", Arial':'"IBM Plex Mono", monospace'}`;x.fontStretch=st};
+  const text=(s,px,py,col="#fff",al="left",max)=>{x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py,max)};
+  const layout=$("layout").value;
+  font(900,38*u,"--disp","expanded");x.shadowColor="rgba(0,0,0,.8)";x.shadowBlur=16*u;
+  text("BLACKBOOK",P,P+30*u);
+  if(!d){font(700,48*u);text("No trades for this card",W/2,H/2,"#fff","center");x.shadowBlur=0;return}
+  font(500,28*u,"--mono");text(d.date,W-P,P+28*u,"#fff","right");
+  const big=$("hide").checked?(d.net>0?"WIN":d.net<0?"LOSS":"FLAT"):fmt(d.net);
+  const unit=$("hide").checked?"":cur;
+  const source=d.list.some(t=>t.src==="example")?"EXAMPLE DATA":d.list.every(t=>t.src==="report")?"FROM MT5 REPORT":"SELF-REPORTED";
+  const handle=$("handle").value.trim();
+  const curve=(px,py,w,h,col)=>{if(!d.curve)return;const g=points(d.curve,w,h,4*u);x.strokeStyle=col;x.lineWidth=5*u;x.lineJoin="round";x.beginPath();g.xy.forEach(([a,b],i)=>i?x.lineTo(px+a,py+b):x.moveTo(px+a,py+b));x.stroke()};
+  const fit=(s,sz,max)=>{font(900,sz,"--disp","condensed");const w=x.measureText(s).width;if(w>max)font(900,sz*max/w,"--disp","condensed")};
+  const cells=(px,py,gap,col,lab)=>d.cells.forEach(([k,v],i)=>{const cx=px+i*gap;font(400,22*u,"--mono");text(k,cx,py,lab);font(600,38*u,"--mono");text(v,cx,py+48*u,col,"left",gap-20*u)});
+  if(layout==="slab"){
+    x.shadowBlur=0;const h=Math.min(H*.5,500*u),top=H-h;
+    x.fillStyle="#fff";x.fillRect(0,top,W,h);
+    font(800,46*u,"--disp","expanded");text(d.title,P,top+78*u,"#000");const tw=x.measureText(d.title).width;
+    font(500,26*u,"--mono");text(d.sub,P+tw+28*u,top+76*u,"#000");
+    fit(big,230*u,W-2*P);text(big,P,top+275*u,"#000");
+    font(500,26*u,"--mono");text(unit,W-P,top+78*u,"#000","right");
+    cells(P,top+340*u,Math.min(290*u,(W-2*P)/2),"#000","#666");
+    if(W>H)curve(W*.55,top+310*u,W*.45-P,90*u,"#000");
+    x.fillStyle="#000";x.fillRect(P,H-78*u,W-2*P,3*u);
+    font(600,24*u,"--mono");text(handle,P,H-34*u,"#000");text(source,W-P,H-34*u,"#000","right");
+  }else{
+    const mid=layout==="centre",px=mid?W/2:P,al=mid?"center":"left",cy=H/2;
+    font(800,60*u,"--disp","expanded");text(d.title,px,cy-190*u,"#fff",al,W-2*P);
+    font(500,28*u,"--mono");text(d.sub+(unit?"  "+unit:""),px,cy-135*u,"#fff",al);
+    fit(big,290*u,W-2*P);text(big,px,cy+130*u,"#fff",al);
+    const gap=Math.min(320*u,(W-2*P)/2),sx=mid?W/2-gap+40*u:P;
+    cells(sx,cy+210*u,gap,"#fff","#bbb");
+    curve(P,H-P-190*u,W-2*P,100*u,"#fff");
+    font(600,26*u,"--mono");text(handle,P,H-P,"#fff");text(source,W-P,H-P,"#fff","right");
+    x.shadowBlur=0;if(!mid){x.fillStyle="#fff";x.fillRect(P,cy+165*u,120*u,8*u)}
+  }
+  x.shadowBlur=0;
+}
+["layout","shape","dark","zoom","mono","hide"].forEach(id=>$(id).addEventListener("input",draw));
+$("handle").value=store.get("bb.handle")||"";$("handle").oninput=()=>{store.set("bb.handle",$("handle").value);draw()};
+let drag=null;const cv=$("card");
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;const k=cv.width/cv.clientWidth;off.x+=(e.clientX-drag.x)*k;off.y+=(e.clientY-drag.y)*k;drag={x:e.clientX,y:e.clientY};draw()};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+
+/* saving: inside claude.ai use the downloads capability, elsewhere a normal link */
+const dl=window.claude?.use?window.claude.use("downloads"):undefined;
+async function save(filename,blob){
+  try{
+    if(dl!==undefined){const d=await dl;if(!d)return say("Saving is not available in this view. Open the downloaded HTML version of Blackbook.");await d.save({filename,data:blob})}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+    say("Saved "+filename+".");
+  }catch(err){say(err.code==="declined"?"Save cancelled.":"Could not save. "+(err.message||""))}
+}
+$("backup").onclick=()=>{const t=trades.filter(t=>t.src!=="example");if(!t.length)return say("Nothing to back up yet. Example trades are not included.");save("blackbook-backup.json",new Blob([JSON.stringify({cur,trades:t})],{type:"application/json"}))};
+$("png").onclick=()=>{draw();cv.toBlob(b=>b?save("blackbook-card.png",b):say("Could not make the image."),"image/png")};
+$("vid").onclick=async()=>{
+  const v=media;if(recording||!v||v.tagName!=="VIDEO")return;
+  const type=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  if(!type)return say("This browser cannot record video. Try Chrome or Edge.");
+  recording=true;$("vid").disabled=true;
+  try{
+    v.loop=false;v.currentTime=0;await v.play();
+    const stream=cv.captureStream(30);
+    const src=(v.captureStream||v.mozCaptureStream)?.call(v);src?.getAudioTracks().forEach(t=>stream.addTrack(t));
+    const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),parts=[];
+    rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    const done=new Promise(r=>rec.onstop=r);rec.start(250);say("Recording. Keep this tab open.");
+    const secs=Math.min(30,Number.isFinite(v.duration)?v.duration:30);
+    await new Promise(r=>{const t=setTimeout(r,secs*1000);v.onended=()=>{clearTimeout(t);r()}});
+    rec.stop();await done;
+    await save("blackbook-card."+(type.includes("mp4")?"mp4":"webm"),new Blob(parts,{type:type.split(";")[0]}));
+  }catch(err){say("Video recording failed. "+err.message)}
+  v.onended=null;v.loop=true;v.play().catch(()=>{});recording=false;$("vid").disabled=false;
+};
+
+render();
+document.fonts?.load('900 100px Archivo').then(draw,()=>{});document.fonts?.ready.then(draw);
+idb("readonly",s=>s.get("bg")).then(b=>b&&setMedia(b)).catch(()=>{});
+</script>
+</body></html>
