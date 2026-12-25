@@ -107,7 +107,7 @@ form input,form select{width:100%;min-width:0}
     <div class="row" id="scope"><button data-v="trade" aria-pressed="true">Trade</button><button data-v="day">Day</button><button data-v="month">Month</button><button data-v="all">All</button></div>
     <label class="btn solid">Add photo or video<input type="file" id="bg" accept="image/*,video/*"></label>
     <button id="nobg">Remove background</button>
-    <label class="f">Layout<select id="layout"><option value="slab">Slab</option><option value="side">Side</option><option value="centre">Centre</option></select></label>
+    <label class="f">Layout<select id="layout"><option value="slab">Box</option><option value="side">Side</option><option value="centre">Centre</option></select></label>
     <label class="f">Shape<select id="shape"><option value="1920x1080">Wide 16:9</option><option value="1080x1350">Post 4:5</option><option value="1080x1920">Story 9:16</option><option value="1080x1080">Square</option></select></label>
     <label class="f">Darkness<input type="range" id="dark" min="0" max="85" value="35"></label>
     <label class="f">Zoom<input type="range" id="zoom" min="100" max="250" value="100"></label>
@@ -309,16 +309,18 @@ function draw(){
   const fit=(s,sz,max)=>{const set=z=>{x.font=`700 ${z}px "Space Grotesk", Arial`;x.fontStretch="normal"};set(sz);const w=x.measureText(s).width;if(w>max)set(sz*max/w)};
   const cells=(px,py,gap,col,lab)=>d.cells.forEach(([k,v],i)=>{const cx=px+i*gap;font(400,22*u,"--mono");text(k,cx,py,lab);font(600,38*u,"--mono");text(v,cx,py+48*u,col,"left",gap-20*u)});
   if(layout==="slab"){
-    x.shadowBlur=0;const h=Math.min(H*.5,500*u),top=H-h;
-    x.fillStyle="#fff";x.fillRect(0,top,W,h);
-    font(800,46*u,"--disp","expanded");text(d.title,P,top+78*u,"#000");const tw=x.measureText(d.title).width;
-    font(500,26*u,"--mono");text(d.sub,P+tw+28*u,top+76*u,"#000");
-    fit(big,170*u,W-2*P);text(big,P,top+275*u,shade("#008a4b","#d01f33","#000"));
-    font(500,26*u,"--mono");text(unit,W-P,top+78*u,"#000","right");
-    cells(P,top+340*u,Math.min(290*u,(W-2*P)/2),"#000","#666");
-    if(W>H)curve(W*.55,top+310*u,W*.45-P,90*u,"#000");
-    x.fillStyle="#000";x.fillRect(P,H-78*u,W-2*P,3*u);
-    font(600,24*u,"--mono");text(handle,P,H-34*u,"#000");text(source,W-P,H-34*u,"#000","right");
+    const top=H-500*u,g=x.createLinearGradient(0,top-120*u,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.8)");
+    x.shadowBlur=0;x.fillStyle=g;x.fillRect(0,top-120*u,W,H-top+120*u);x.shadowBlur=12*u;
+    font(800,46*u,"--disp","expanded");text(d.title,P,top+78*u);const tw=x.measureText(d.title).width;
+    font(500,26*u,"--mono");text(d.sub+(unit?"  "+unit:""),P+tw+28*u,top+76*u);
+    /* white box only behind the figure, sized to it */
+    fit(big,170*u,W-2*P-72*u);const bw=x.measureText(big).width+72*u;
+    x.shadowBlur=0;x.fillStyle="#fff";x.fillRect(P,top+108*u,bw,190*u);
+    x.textBaseline="middle";text(big,P+36*u,top+207*u,shade("#008a4b","#d01f33","#000"));x.textBaseline="alphabetic";x.shadowBlur=12*u;
+    cells(P,top+350*u,Math.min(290*u,(W-2*P)/2),"#fff","#bbb");
+    if(W>H)curve(W*.55,top+320*u,W*.45-P,80*u,"#fff");
+    x.fillStyle="#fff";x.fillRect(P,H-78*u,W-2*P,2*u);
+    font(600,24*u,"--mono");text(handle,P,H-34*u);text(source,W-P,H-34*u,"#fff","right");
   }else{
     const mid=layout==="centre",px=mid?W/2:P,al=mid?"center":"left",cy=H/2;
     font(800,60*u,"--disp","expanded");text(d.title,px,cy-190*u,"#fff",al,W-2*P);
