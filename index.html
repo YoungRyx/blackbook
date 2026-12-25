@@ -12,6 +12,7 @@ body{background:var(--ink);color:var(--paper);font:13px/1.55 var(--mono)}
 header,.row,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header{justify-content:space-between;border-bottom:2px solid var(--paper);padding-bottom:12px}
 .logo{font:900 26px/1 var(--disp);font-stretch:125%;letter-spacing:-.01em}
+.domain{margin-top:6px;font-weight:600;letter-spacing:.08em}
 h2{font:800 22px/1.1 var(--disp);font-stretch:118%;margin:0}
 button,.btn,select,input{font:500 12px var(--mono);color:var(--paper);background:var(--ink);border:1px solid var(--line);border-radius:0;padding:9px 12px}
 button,.btn,select{cursor:pointer}
@@ -71,7 +72,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 </style>
 <div class="wrap">
 <header>
-  <div class="logo">BLACKBOOK</div>
+  <div><div class="logo">BLACKBOOK</div><div class="domain">blackbookdelta.space</div></div>
   <div class="row">
     <label class="btn solid">Import MT5 report<input type="file" id="imp" accept=".htm,.html,.xlsx,.pdf,.csv,.json"></label>
     <button id="backup">Back up</button>
@@ -351,6 +352,7 @@ function paintText(c,W,H){
   const layout=$("layout").value;
   font(900,38*u,"--disp","expanded");x.shadowColor="rgba(0,0,0,.8)";x.shadowBlur=16*u;
   text("BLACKBOOK",P,P+30*u);
+  font(600,26*u,"--mono");text("blackbookdelta.space",P,P+70*u);
   if(!d){font(700,48*u);text("No trades for this card",W/2,H/2,"#fff","center");x.shadowBlur=0;return}
   font(500,28*u,"--mono");text(d.date,W-P,P+28*u,"#fff","right");
   const big=$("hide").checked?(d.net>0?"WIN":d.net<0?"LOSS":"FLAT"):fmt(d.net);
