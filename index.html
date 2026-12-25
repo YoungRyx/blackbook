@@ -73,16 +73,12 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 .rev{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .rev input,.rev select{width:100%;min-width:0;padding-inline:6px}
 .rev label{display:grid;gap:2px;color:var(--dim)}
-.tag{display:inline-block;padding:1px 7px;font-weight:600;color:#000}
-.tag.buy{background:#4d9fff}
-.tag.sell{background:#ff9f2e}
-tbody td:first-child{border-left:4px solid var(--line)}
-tbody tr.won td:first-child{border-left-color:var(--up)}
-tbody tr.lost td:first-child{border-left-color:var(--down)}
+.tag{display:inline-block;width:5.2em;text-align:left;font-weight:600;letter-spacing:.04em}
+.revhead .tag{width:auto}
+td:nth-child(2),th:nth-child(2){text-align:center}
+.tag::before{content:"▲";font-size:8px;margin-right:5px;vertical-align:1px;color:var(--dim)}
+.tag.sell::before{content:"▼"}
 tbody td:last-child{font-weight:600;font-size:14px}
-.rev{border-left:5px solid var(--line);padding-left:8px}
-.rev.won{border-left-color:var(--up)}
-.rev.lost{border-left-color:var(--down)}
 .revhead{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px}
 .revhead b{font-size:17px}
 .studiohead{margin-top:48px;border-top:2px solid var(--paper);padding-top:16px}
